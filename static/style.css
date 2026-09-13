@@ -411,6 +411,17 @@ table.miqaats td ul li.priority-4 {
   margin-top: 0.15rem;
 }
 
+.hosted-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.hosted-actions .copy-form {
+  margin-top: 0;
+}
+
 .copy-btn {
   font-size: 0.7rem;
   padding: 0.15rem 0.5rem;
@@ -1157,6 +1168,11 @@ li.personal-function {
 
 .invoice-inline-form {
   display: inline-block;
+}
+
+.move-date-reset-form {
+  display: block;
+  margin-top: 1rem;
 }
 
 .invoice-delete-btn {

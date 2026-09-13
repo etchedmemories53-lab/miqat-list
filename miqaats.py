@@ -14,6 +14,10 @@ Data model:
       # recurrence_type == "hijri_range" (e.g. 1-10 Moharram, or all of Ramadan):
       "hijri_month": int, "hijri_day": int,             # start (inclusive)
       "end_hijri_month": int, "end_hijri_day": int,     # end (inclusive), same Hijri year - no wraparound
+      # optional, "hijri" recurrence only - a hosted miqaat "moved" for one
+      # specific year (e.g. observed the night before) without touching any
+      # other year's occurrence:
+      "date_overrides": {"<hijri_year>": {"hijri_month": int, "hijri_day": int}, ...},
   }
 
 Originally sourced from https://github.com/mygulamali/mumineen_calendar_js
@@ -27,6 +31,8 @@ from __future__ import annotations
 
 from typing import Optional
 
+from google.cloud import firestore
+
 import db
 from hijri import MONTH_NAMES, HijriDate
 
@@ -35,7 +41,18 @@ HOSTED_PRIORITY_ID = "4"
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
-def _entry_dict(doc) -> dict:
+def _effective_month_day(data: dict, hijri_year: int) -> tuple[int, int]:
+    """The (month, day) this doc actually falls on in hijri_year - the
+    override for that year if one was set, otherwise its normal recurring
+    date. Only "hijri" recurrence ever has overrides."""
+    if data.get("recurrence_type", "hijri") == "hijri":
+        override = (data.get("date_overrides") or {}).get(str(hijri_year))
+        if override:
+            return override["hijri_month"], override["hijri_day"]
+    return data["hijri_month"], data["hijri_day"]
+
+
+def _entry_dict(doc, hijri_year: Optional[int] = None) -> dict:
     data = doc.to_dict()
     recurrence_type = data.get("recurrence_type", "hijri")
     weekday = data.get("weekday")
@@ -48,6 +65,11 @@ def _entry_dict(doc) -> dict:
         end = f"{data['end_hijri_day']} {MONTH_NAMES[data['end_hijri_month']]}"
         recurrence_label = f"{start} – {end}, every year"
 
+    moved_from = None
+    if recurrence_type == "hijri" and hijri_year is not None:
+        if (data.get("date_overrides") or {}).get(str(hijri_year)):
+            moved_from = f"{data['hijri_day']} {MONTH_NAMES[data['hijri_month']]}"
+
     return {
         "id": doc.id,
         "title": data["title"],
@@ -58,29 +80,34 @@ def _entry_dict(doc) -> dict:
         "recurrence_type": recurrence_type,
         "weekday": weekday,
         "recurrence_label": recurrence_label,
+        "moved_from": moved_from,
     }
 
 
 def for_hijri_date(hijri: HijriDate, priority: Optional[str] = None) -> list[dict]:
-    """Miqaats/urus falling on the given Hijri date.
+    """Miqaats/urus falling on the given Hijri date, honoring any per-year
+    date override.
 
     priority=None returns every priority; priority="1".."4" filters to that
-    exact priority_id.
+    exact priority_id. Scans "hijri"-recurrence docs (the collection is
+    small enough that this is still cheap) rather than an exact-match query,
+    since a doc's *effective* date for this year may differ from its stored
+    hijri_month/hijri_day.
     """
-    query = (
-        db.client().collection(db.MIQAATS)
-        .where("hijri_month", "==", hijri.month)
-        .where("hijri_day", "==", hijri.day)
-    )
+    query = db.client().collection(db.MIQAATS)
     if priority is not None:
         query = query.where("priority_id", "==", priority)
 
     result = []
     for doc in query.stream():
-        entry = _entry_dict(doc)
-        if entry["year"] is not None and entry["year"] > hijri.year:
+        data = doc.to_dict()
+        if data.get("recurrence_type", "hijri") != "hijri":
             continue
-        result.append(entry)
+        if data.get("year") is not None and data["year"] > hijri.year:
+            continue
+        if _effective_month_day(data, hijri.year) != (hijri.month, hijri.day):
+            continue
+        result.append(_entry_dict(doc, hijri.year))
     return result
 
 
@@ -101,8 +128,8 @@ def load_year_index(hijri_year: int, priority: Optional[str] = None) -> dict[tup
             continue  # weekly-recurring rows live in load_weekly_index instead
         if data.get("year") is not None and data["year"] > hijri_year:
             continue
-        key = (data["hijri_month"], data["hijri_day"])
-        index.setdefault(key, []).append(_entry_dict(doc))
+        key = _effective_month_day(data, hijri_year)
+        index.setdefault(key, []).append(_entry_dict(doc, hijri_year))
     return index
 
 
@@ -262,6 +289,42 @@ def copy_to_hosted(miqaat_id: str) -> str:
     new_ref = db.client().collection(db.MIQAATS).document()
     new_ref.set(data)
     return new_ref.id
+
+
+def set_date_override(miqaat_id: str, hijri_year: int, hijri_month: int, hijri_day: int) -> None:
+    """Move a hosted miqaat's occurrence in hijri_year only (e.g. observed the
+    night before that year) - every other year keeps its normal recurring
+    date, since this is stored per-year rather than changing hijri_month/day
+    on the doc itself.
+
+    Refuses anything whose priority_id isn't HOSTED_PRIORITY_ID or that isn't
+    "hijri" recurrence (a weekly or date-range miqaat has no single date to
+    move for one year).
+    """
+    ref = db.client().collection(db.MIQAATS).document(miqaat_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise ValueError(f"miqaat {miqaat_id!r} does not exist")
+    data = snap.to_dict()
+    if data.get("priority_id") != HOSTED_PRIORITY_ID:
+        raise ValueError(f"miqaat {miqaat_id!r} is not a hosted entry - refusing to move")
+    if data.get("recurrence_type", "hijri") != "hijri":
+        raise ValueError(f"miqaat {miqaat_id!r} has no single date to move")
+
+    ref.update({f"date_overrides.{hijri_year}": {"hijri_month": hijri_month, "hijri_day": hijri_day}})
+
+
+def clear_date_override(miqaat_id: str, hijri_year: int) -> None:
+    """Reverts a moved hosted miqaat back to its normal recurring date for
+    hijri_year - other years' overrides (if any) are untouched."""
+    ref = db.client().collection(db.MIQAATS).document(miqaat_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise ValueError(f"miqaat {miqaat_id!r} does not exist")
+    if snap.to_dict().get("priority_id") != HOSTED_PRIORITY_ID:
+        raise ValueError(f"miqaat {miqaat_id!r} is not a hosted entry - refusing to move")
+
+    ref.update({f"date_overrides.{hijri_year}": firestore.DELETE_FIELD})
 
 
 def remove_hosted(miqaat_id: str) -> None:

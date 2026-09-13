@@ -88,15 +88,22 @@
                         <span class="title">{{ m.title }}</span>
                         {% if m.description %}<span class="description">{{ m.description }}</span>{% endif %}
                         {% if m.combined_with %}<span class="combined-note">Also serves as {{ m.combined_with }}</span>{% endif %}
+                        {% if m.moved_from %}<span class="combined-note">Moved from {{ m.moved_from }} (this year only)</span>{% endif %}
                         <span class="meta">phase: {{ m.phase }} &middot; priority: {{ m.priority_id }} &mdash; {{ priority_names.get(m.priority_id, m.priority_id) }}{% if m.recurrence_label %} &middot; {{ m.recurrence_label }}{% endif %}</span>
                         {% if m.priority_id == hosted_priority_id %}
-                          <form method="post" action="{{ url_for('remove_hosted_miqaat', doc_id=m.id) }}" class="copy-form"
-                                onsubmit="return confirm('Remove this hosted miqaat?');">
-                            <input type="hidden" name="year" value="{{ hijri_year }}">
-                            <input type="hidden" name="priority" value="{{ priority if priority is not none else '' }}">
-                            <input type="hidden" name="city_id" value="{{ city.id if city else '' }}">
-                            <button type="submit" class="remove-btn">Remove</button>
-                          </form>
+                          <div class="hosted-actions">
+                            {% if m.recurrence_type == "hijri" %}
+                              <a class="copy-btn"
+                                 href="{{ url_for('move_miqaat_date_form', miqaat_id=m.id, hijri_year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Move Date</a>
+                            {% endif %}
+                            <form method="post" action="{{ url_for('remove_hosted_miqaat', doc_id=m.id) }}" class="copy-form"
+                                  onsubmit="return confirm('Remove this hosted miqaat?');">
+                              <input type="hidden" name="year" value="{{ hijri_year }}">
+                              <input type="hidden" name="priority" value="{{ priority if priority is not none else '' }}">
+                              <input type="hidden" name="city_id" value="{{ city.id if city else '' }}">
+                              <button type="submit" class="remove-btn">Remove</button>
+                            </form>
+                          </div>
                         {% elif m.id in copied_ids %}
                           <span class="already-copied">Already copied to {{ priority_names.get(hosted_priority_id, "ASChicago Hosted") }}</span>
                         {% else %}

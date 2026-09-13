@@ -405,6 +405,98 @@ def remove_hosted_miqaat(doc_id: str):
     return redirect(url_for("index", year=year, priority=raw_priority, city_id=city_id))
 
 
+def _move_date_context(miqaat_id: str, hijri_year: int, data: dict, *, current_month=None, current_day=None, error=None) -> dict:
+    override = (data.get("date_overrides") or {}).get(str(hijri_year))
+    return {
+        "miqaat_id": miqaat_id,
+        "title": data.get("title", ""),
+        "hijri_year": hijri_year,
+        "original_month": data["hijri_month"],
+        "original_day": data["hijri_day"],
+        "current_month": current_month if current_month is not None else (override["hijri_month"] if override else data["hijri_month"]),
+        "current_day": current_day if current_day is not None else (override["hijri_day"] if override else data["hijri_day"]),
+        "has_override": override is not None,
+        "month_names": MONTH_NAMES,
+        "error": error,
+    }
+
+
+@app.get("/miqaats/<miqaat_id>/move/<int:hijri_year>")
+@auth.login_required
+def move_miqaat_date_form(miqaat_id: str, hijri_year: int):
+    snap = db.client().collection(db.MIQAATS).document(miqaat_id).get()
+    if not snap.exists:
+        return "miqaat not found", 404
+    data = snap.to_dict()
+    if data.get("priority_id") != miqaats.HOSTED_PRIORITY_ID:
+        return "only hosted miqaats can have their date moved", 400
+    if data.get("recurrence_type", "hijri") != "hijri":
+        return "only a specific-date miqaat can be moved", 400
+
+    return render_template(
+        "move_miqaat_date.html",
+        **_move_date_context(miqaat_id, hijri_year, data),
+        priority=request.args.get("priority", ""),
+        city_id=request.args.get("city_id", ""),
+    )
+
+
+@app.post("/miqaats/<miqaat_id>/move/<int:hijri_year>")
+@auth.login_required
+def save_moved_miqaat_date(miqaat_id: str, hijri_year: int):
+    snap = db.client().collection(db.MIQAATS).document(miqaat_id).get()
+    if not snap.exists:
+        return "miqaat not found", 404
+    data = snap.to_dict()
+    if data.get("priority_id") != miqaats.HOSTED_PRIORITY_ID:
+        return "only hosted miqaats can have their date moved", 400
+
+    form = request.form
+    new_month = form.get("hijri_month", type=int)
+    new_day = form.get("hijri_day", type=int)
+
+    errors = []
+    if new_month is None or not (0 <= new_month <= 11):
+        errors.append("Pick a valid Hijri month.")
+    else:
+        max_day = days_in_month(2, new_month)
+        if new_day is None or not (1 <= new_day <= max_day):
+            errors.append(f"Hijri day must be between 1 and {max_day} for {MONTH_NAMES[new_month]}.")
+
+    if errors:
+        return render_template(
+            "move_miqaat_date.html",
+            **_move_date_context(miqaat_id, hijri_year, data, current_month=new_month, current_day=new_day, error=" ".join(errors)),
+            priority=form.get("priority", ""),
+            city_id=form.get("city_id", ""),
+        ), 400
+
+    miqaats.set_date_override(miqaat_id, hijri_year, new_month, new_day)
+
+    return redirect(url_for(
+        "index",
+        year=hijri_year,
+        priority=form.get("priority", ""),
+        city_id=form.get("city_id", ""),
+    ))
+
+
+@app.post("/miqaats/<miqaat_id>/move/<int:hijri_year>/reset")
+@auth.login_required
+def reset_moved_miqaat_date(miqaat_id: str, hijri_year: int):
+    try:
+        miqaats.clear_date_override(miqaat_id, hijri_year)
+    except ValueError as exc:
+        return str(exc), 400
+
+    return redirect(url_for(
+        "index",
+        year=hijri_year,
+        priority=request.form.get("priority", ""),
+        city_id=request.form.get("city_id", ""),
+    ))
+
+
 @app.get("/miqaats/<miqaat_id>/niyaz/<gregorian_date>")
 @auth.login_required
 def niyaz_form(miqaat_id: str, gregorian_date: str):

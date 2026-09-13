@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Move Date &mdash; {{ title }}{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+      <h1>Move Date</h1>
+      <a class="year-nav" href="{{ url_for('index', year=hijri_year, priority=priority, city_id=city_id) }}">&larr; Back to app</a>
+    </div>
+
+    <p class="niyaz-subtitle">{{ title }} &mdash; {{ hijri_year }}H only</p>
+
+    <p class="admin-note">
+      This only changes when {{ title }} shows up in {{ hijri_year }}H. Every other year keeps its normal date
+      ({{ original_day }} {{ month_names[original_month] }}).
+    </p>
+
+    {% if error %}<p class="none">{{ error }}</p>{% endif %}
+
+    <form method="post" action="{{ url_for('save_moved_miqaat_date', miqaat_id=miqaat_id, hijri_year=hijri_year) }}" class="miqaat-form">
+      <input type="hidden" name="priority" value="{{ priority or '' }}">
+      <input type="hidden" name="city_id" value="{{ city_id or '' }}">
+
+      <label>
+        Hijri Month
+        <select name="hijri_month">
+          {% for name in month_names %}
+            <option value="{{ loop.index0 }}" {{ "selected" if current_month == loop.index0 else "" }}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Hijri Day
+        <input type="number" name="hijri_day" min="1" max="30" value="{{ current_day }}">
+      </label>
+
+      <button type="submit">Save for {{ hijri_year }}H</button>
+    </form>
+
+    {% if has_override %}
+      <form method="post" action="{{ url_for('reset_moved_miqaat_date', miqaat_id=miqaat_id, hijri_year=hijri_year) }}" class="invoice-inline-form move-date-reset-form">
+        <input type="hidden" name="priority" value="{{ priority or '' }}">
+        <input type="hidden" name="city_id" value="{{ city_id or '' }}">
+        <button type="submit" class="invoice-delete-btn">Reset to original date</button>
+      </form>
+    {% endif %}
+{% endblock %}
