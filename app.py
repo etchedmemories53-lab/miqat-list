@@ -525,6 +525,7 @@ def niyaz_form(miqaat_id: str, gregorian_date: str):
         caterer_expenses=caterer_expenses,
         caterers=caterers.list_all(),
         error=None,
+        active_tab=request.args.get("tab", "finance"),
         year=request.args.get("year", type=int),
         priority=request.args.get("priority", ""),
         city_id=request.args.get("city_id", ""),
@@ -593,6 +594,7 @@ def save_niyaz(miqaat_id: str, gregorian_date: str):
             caterer_expenses=caterer_expenses,
             caterers=caterers.list_all(),
             error=" ".join(errors),
+            active_tab="finance",
             year=form.get("year", type=int),
             priority=form.get("priority", ""),
             city_id=form.get("city_id", ""),
@@ -611,7 +613,10 @@ def save_niyaz(miqaat_id: str, gregorian_date: str):
     )
 
     return redirect(url_for(
-        "index",
+        "niyaz_form",
+        miqaat_id=miqaat_id,
+        gregorian_date=gregorian_date,
+        tab="menu",
         year=form.get("year", type=int),
         priority=form.get("priority", ""),
         city_id=form.get("city_id", ""),

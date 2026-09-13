@@ -27,11 +27,11 @@
     {% if error %}<p class="none">{{ error }}</p>{% endif %}
 
     <div class="form-tabs" role="tablist">
-      <button type="button" class="form-tab" data-tab="finance" aria-selected="true">Finance</button>
-      <button type="button" class="form-tab" data-tab="menu" aria-selected="false">Menu</button>
+      <button type="button" class="form-tab" data-tab="finance" aria-selected="{{ 'false' if active_tab == 'menu' else 'true' }}">Finance</button>
+      <button type="button" class="form-tab" data-tab="menu" aria-selected="{{ 'true' if active_tab == 'menu' else 'false' }}">Menu</button>
     </div>
 
-    <div class="form-tab-panel" id="tab-panel-finance">
+    <div class="form-tab-panel" id="tab-panel-finance" {{ "hidden" if active_tab == "menu" else "" }}>
       <form method="post" action="{{ url_for('save_niyaz', miqaat_id=miqaat_id, gregorian_date=gregorian_date) }}" class="miqaat-form niyaz-form">
         <input type="hidden" name="year" value="{{ year or '' }}">
         <input type="hidden" name="priority" value="{{ priority or '' }}">
@@ -109,7 +109,7 @@
       </form>
     </div>
 
-    <div class="form-tab-panel" id="tab-panel-menu" hidden>
+    <div class="form-tab-panel" id="tab-panel-menu" {{ "" if active_tab == "menu" else "hidden" }}>
       <form method="post" action="{{ url_for('save_niyaz_menu', miqaat_id=miqaat_id, gregorian_date=gregorian_date) }}" class="miqaat-form niyaz-form">
         <input type="hidden" name="year" value="{{ year or '' }}">
         <input type="hidden" name="priority" value="{{ priority or '' }}">

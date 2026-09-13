@@ -423,10 +423,11 @@ table.miqaats td ul li.priority-4 {
 }
 
 .copy-btn {
-  font-size: 0.7rem;
-  padding: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--muted);
   cursor: pointer;
@@ -440,10 +441,12 @@ table.miqaats td ul li.priority-4 {
 }
 
 .remove-btn {
-  font-size: 0.7rem;
-  padding: 0.15rem 0.5rem;
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--bg);
   color: #c0392b;
   cursor: pointer;
@@ -453,6 +456,16 @@ table.miqaats td ul li.priority-4 {
   background: #c0392b;
   color: #fff;
   border-color: #c0392b;
+}
+
+button.copy-btn,
+button.remove-btn {
+  font-family: inherit;
+  line-height: normal;
+  cursor: pointer;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .combined-note {
@@ -760,10 +773,11 @@ table.miqaats td ul li.priority-4 {
 
 .niyaz-btn {
   display: inline-block;
-  font-size: 0.7rem;
-  padding: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
@@ -776,7 +790,6 @@ table.miqaats td ul li.priority-4 {
 
 .niyaz-btn.has-niyaz {
   color: var(--accent);
-  border-color: var(--accent);
 }
 
 .niyaz-summary {
@@ -802,9 +815,13 @@ table.miqaats td ul li.priority-4 {
 }
 
 button.niyaz-btn {
-  font: inherit;
+  font-family: inherit;
+  line-height: normal;
   background: var(--bg);
   cursor: pointer;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .niyaz-delete-btn {
