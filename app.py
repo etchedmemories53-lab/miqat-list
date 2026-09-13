@@ -9,6 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import access_requests
 import auth
+import caterers
 import cities
 import db
 import invoice_pdf
@@ -418,7 +419,8 @@ def niyaz_form(miqaat_id: str, gregorian_date: str):
 
     record = niyaz.get(miqaat_id, gregorian_date)
     line_items = (record or {}).get("line_items") or [{"label": name, "amount": None} for name in niyaz.get_default_line_item_labels()]
-    menu_items = (record or {}).get("menu_items") or [{"label": name, "details": ""} for name in niyaz.DEFAULT_MENU_ITEMS]
+    menu_items = (record or {}).get("menu_items") or [{"label": name, "details": "", "caterer_id": None} for name in niyaz.get_default_menu_item_labels()]
+    caterer_expenses = (record or {}).get("caterer_expenses") or []
 
     return render_template(
         "niyaz_form.html",
@@ -428,6 +430,8 @@ def niyaz_form(miqaat_id: str, gregorian_date: str):
         record=record,
         line_items=line_items,
         menu_items=menu_items,
+        caterer_expenses=caterer_expenses,
+        caterers=caterers.list_all(),
         error=None,
         year=request.args.get("year", type=int),
         priority=request.args.get("priority", ""),
@@ -466,10 +470,26 @@ def save_niyaz(miqaat_id: str, gregorian_date: str):
             amount_val = 0.0
         line_items.append({"label": label, "amount": amount_val})
 
+    caterer_expenses = []
+    for caterer_id, amount in zip(form.getlist("caterer_expense_caterer_id"), form.getlist("caterer_expense_amount")):
+        caterer_id = caterer_id.strip()
+        if not caterer_id:
+            continue
+        try:
+            amount_val = float(amount) if amount.strip() else 0.0
+        except ValueError:
+            amount_val = 0.0
+        caterer = caterers.get(caterer_id)
+        caterer_expenses.append({
+            "caterer_id": caterer_id,
+            "caterer_name": caterer.get("name") if caterer else "",
+            "amount": amount_val,
+        })
+
     errors = niyaz.validate(host_name, host_its, host_email, host_phone, thals, line_items)
     if errors:
         existing = niyaz.get(miqaat_id, gregorian_date)
-        menu_items = (existing or {}).get("menu_items") or [{"label": name, "details": ""} for name in niyaz.DEFAULT_MENU_ITEMS]
+        menu_items = (existing or {}).get("menu_items") or [{"label": name, "details": "", "caterer_id": None} for name in niyaz.get_default_menu_item_labels()]
         return render_template(
             "niyaz_form.html",
             miqaat_id=miqaat_id,
@@ -478,6 +498,8 @@ def save_niyaz(miqaat_id: str, gregorian_date: str):
             record={"host_name": host_name, "host_its": host_its, "host_email": host_email, "host_phone": host_phone, "thals": thals},
             line_items=line_items or [{"label": name, "amount": None} for name in niyaz.get_default_line_item_labels()],
             menu_items=menu_items,
+            caterer_expenses=caterer_expenses,
+            caterers=caterers.list_all(),
             error=" ".join(errors),
             year=form.get("year", type=int),
             priority=form.get("priority", ""),
@@ -493,6 +515,7 @@ def save_niyaz(miqaat_id: str, gregorian_date: str):
         host_email=host_email,
         host_phone=host_phone,
         line_items=line_items,
+        caterer_expenses=caterer_expenses,
     )
 
     return redirect(url_for(
@@ -517,12 +540,21 @@ def save_niyaz_menu(miqaat_id: str, gregorian_date: str):
 
     form = request.form
     menu_items = []
-    for label, details in zip(form.getlist("menu_item_label"), form.getlist("menu_item_details")):
+    for label, details, caterer_id in zip(
+        form.getlist("menu_item_label"), form.getlist("menu_item_details"), form.getlist("menu_item_caterer_id")
+    ):
         label = label.strip()
         details = details.strip()
+        caterer_id = caterer_id.strip()
         if not label and not details:
             continue
-        menu_items.append({"label": label, "details": details})
+        caterer = caterers.get(caterer_id) if caterer_id else None
+        menu_items.append({
+            "label": label,
+            "details": details,
+            "caterer_id": caterer_id or None,
+            "caterer_name": caterer.get("name") if caterer else None,
+        })
 
     niyaz.save_menu(miqaat_id, gregorian_date, menu_items)
 
@@ -563,8 +595,9 @@ def niyaz_invoice(miqaat_id: str, gregorian_date: str):
         gregorian_date=gregorian_date,
         hijri_date=_hijri_label(gregorian_date),
         record=record,
-        total_cost=niyaz.total_cost(record.get("line_items") or []),
-        cost_per_thal=niyaz.cost_per_thal(record.get("line_items") or [], record.get("thals")),
+        cost_rows=niyaz.combined_cost_rows(record.get("line_items") or [], record.get("caterer_expenses") or []),
+        total_cost=niyaz.grand_total(record.get("line_items") or [], record.get("caterer_expenses") or []),
+        cost_per_thal=niyaz.cost_per_thal(record.get("line_items") or [], record.get("thals"), record.get("caterer_expenses") or []),
         menu_items=_invoice_menu_items(record),
         org_name=org_info.NAME,
         org_address_lines=org_info.ADDRESS_LINES,
@@ -633,8 +666,9 @@ def niyaz_invoice_share(miqaat_id: str, gregorian_date: str):
         gregorian_date=gregorian_date,
         hijri_date=_hijri_label(gregorian_date),
         record=record,
-        total_cost=niyaz.total_cost(record.get("line_items") or []),
-        cost_per_thal=niyaz.cost_per_thal(record.get("line_items") or [], record.get("thals")),
+        cost_rows=niyaz.combined_cost_rows(record.get("line_items") or [], record.get("caterer_expenses") or []),
+        total_cost=niyaz.grand_total(record.get("line_items") or [], record.get("caterer_expenses") or []),
+        cost_per_thal=niyaz.cost_per_thal(record.get("line_items") or [], record.get("thals"), record.get("caterer_expenses") or []),
         menu_items=_invoice_menu_items(record),
         org_name=org_info.NAME,
         org_address_lines=org_info.ADDRESS_LINES,
@@ -655,8 +689,9 @@ def _public_invoice_context(record: dict) -> dict:
         "gregorian_date": record["gregorian_date"],
         "hijri_date": _hijri_label(record["gregorian_date"]),
         "record": record,
-        "total_cost": niyaz.total_cost(record.get("line_items") or []),
-        "cost_per_thal": niyaz.cost_per_thal(record.get("line_items") or [], record.get("thals")),
+        "cost_rows": niyaz.combined_cost_rows(record.get("line_items") or [], record.get("caterer_expenses") or []),
+        "total_cost": niyaz.grand_total(record.get("line_items") or [], record.get("caterer_expenses") or []),
+        "cost_per_thal": niyaz.cost_per_thal(record.get("line_items") or [], record.get("thals"), record.get("caterer_expenses") or []),
         "menu_items": _invoice_menu_items(record),
         "org_name": org_info.NAME,
         "org_address_lines": org_info.ADDRESS_LINES,

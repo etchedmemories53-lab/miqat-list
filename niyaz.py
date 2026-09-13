@@ -10,7 +10,8 @@ Data model:
       "thals": int,
       "host_name": str, "host_its": str, "host_email": str, "host_phone": str,
       "line_items": [{"label": str, "amount": float}, ...],
-      "menu_items": [{"label": str, "details": str}, ...],
+      "caterer_expenses": [{"caterer_id": str, "caterer_name": str, "amount": float}, ...],
+      "menu_items": [{"label": str, "details": str, "caterer_id": str|None, "caterer_name": str|None}, ...],
   }
 """
 
@@ -32,6 +33,7 @@ DEFAULT_MENU_ITEMS = [
 
 _DEFAULTS_COLLECTION = "app_settings"
 _DEFAULTS_DOC_ID = "niyaz_line_items"
+_MENU_DEFAULTS_DOC_ID = "niyaz_menu_items"
 
 ITS_RE = re.compile(r"^\d{8}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -56,7 +58,7 @@ def summary_index() -> dict[str, dict]:
         data = doc.to_dict()
         index[doc.id] = {
             "host_name": data.get("host_name", ""),
-            "total_cost": total_cost(data.get("line_items") or []),
+            "total_cost": grand_total(data.get("line_items") or [], data.get("caterer_expenses") or []),
         }
     return index
 
@@ -88,6 +90,7 @@ def save(
     host_email: str,
     host_phone: str,
     line_items: list[dict],
+    caterer_expenses: list[dict] | None = None,
 ) -> None:
     """Saves the Finance half of the record - merges rather than replaces,
     so it never wipes out a menu already saved independently via save_menu()."""
@@ -100,6 +103,7 @@ def save(
         "host_email": host_email,
         "host_phone": host_phone,
         "line_items": line_items,
+        "caterer_expenses": caterer_expenses or [],
     }
     db.client().collection(db.NIYAZ).document(_doc_id(miqaat_id, gregorian_date)).set(data, merge=True)
 
@@ -119,10 +123,28 @@ def total_cost(line_items: list[dict]) -> float:
     return sum(item.get("amount") or 0 for item in line_items)
 
 
-def cost_per_thal(line_items: list[dict], thals: int | None) -> float | None:
+def caterer_expenses_total(caterer_expenses: list[dict]) -> float:
+    return sum(item.get("amount") or 0 for item in caterer_expenses)
+
+
+def grand_total(line_items: list[dict], caterer_expenses: list[dict] | None = None) -> float:
+    return total_cost(line_items) + caterer_expenses_total(caterer_expenses or [])
+
+
+def cost_per_thal(line_items: list[dict], thals: int | None, caterer_expenses: list[dict] | None = None) -> float | None:
     if not thals:
         return None
-    return total_cost(line_items) / thals
+    return grand_total(line_items, caterer_expenses) / thals
+
+
+def combined_cost_rows(line_items: list[dict], caterer_expenses: list[dict] | None = None) -> list[dict]:
+    """Cost-breakdown rows plus caterer-expense rows, presented as one list
+    so an invoice's itemization always matches its Total Cost exactly."""
+    rows = [dict(item) for item in line_items]
+    for expense in (caterer_expenses or []):
+        name = expense.get("caterer_name") or "Caterer"
+        rows.append({"label": f"Caterer - {name}", "amount": expense.get("amount") or 0})
+    return rows
 
 
 def create_share(miqaat_id: str, gregorian_date: str) -> tuple[str, str]:
@@ -167,3 +189,18 @@ def get_default_line_item_labels() -> list[str]:
 
 def save_default_line_item_labels(labels: list[str]) -> None:
     db.client().collection(_DEFAULTS_COLLECTION).document(_DEFAULTS_DOC_ID).set({"items": labels})
+
+
+def get_default_menu_item_labels() -> list[str]:
+    """Admin-configurable starting checklist for the Menu tab - falls back to
+    the built-in seed list until an admin saves their own."""
+    snap = db.client().collection(_DEFAULTS_COLLECTION).document(_MENU_DEFAULTS_DOC_ID).get()
+    if snap.exists:
+        items = snap.to_dict().get("items")
+        if items:
+            return items
+    return list(DEFAULT_MENU_ITEMS)
+
+
+def save_default_menu_item_labels(labels: list[str]) -> None:
+    db.client().collection(_DEFAULTS_COLLECTION).document(_MENU_DEFAULTS_DOC_ID).set({"items": labels})

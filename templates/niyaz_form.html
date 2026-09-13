@@ -2,7 +2,16 @@
 
 {% block title %}Niyaz Details &mdash; {{ miqaat_title }}{% endblock %}
 
+{% macro caterer_options(selected_id) %}
+  <option value="">&mdash; Select caterer &mdash;</option>
+  {% for c in caterers %}
+    <option value="{{ c.id }}" {{ "selected" if selected_id == c.id else "" }}>{{ c.name }}</option>
+  {% endfor %}
+{% endmacro %}
+
 {% block content %}
+    <template id="caterer-options-template">{{ caterer_options(None) }}</template>
+
     <div class="page-header">
       <h1>Niyaz Details</h1>
       <div class="page-header-links">
@@ -49,6 +58,26 @@
           <button type="button" id="niyaz-add-item" class="niyaz-add-btn">+ Add custom item</button>
         </fieldset>
 
+        <fieldset class="niyaz-items">
+          <legend>Caterer Expenses</legend>
+          <div id="niyaz-caterer-expense-rows">
+            {% for expense in caterer_expenses %}
+              <div class="niyaz-item-row">
+                <select name="caterer_expense_caterer_id" class="niyaz-caterer-select">
+                  {{ caterer_options(expense.caterer_id) }}
+                </select>
+                <input type="number" name="caterer_expense_amount" value="{{ expense.amount if expense.amount is not none else '' }}"
+                       placeholder="Amount" min="0" step="0.01" class="niyaz-amount">
+                <button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>
+              </div>
+            {% endfor %}
+          </div>
+          <button type="button" id="niyaz-add-caterer-expense" class="niyaz-add-btn">+ Add caterer</button>
+          {% if not caterers %}
+            <p class="admin-note">No caterers yet &mdash; <a href="{{ url_for('settings.new_caterer_form') }}">add one</a> first.</p>
+          {% endif %}
+        </fieldset>
+
         <div class="niyaz-totals">
           <div>Total Cost: <span id="niyaz-total">0.00</span></div>
           <div>Cost per Thal: <span id="niyaz-per-thal">&mdash;</span></div>
@@ -93,6 +122,9 @@
               <div class="niyaz-item-row">
                 <input type="text" name="menu_item_label" value="{{ item.label }}" placeholder="Item">
                 <input type="text" name="menu_item_details" value="{{ item.details }}" placeholder="Details / specifics">
+                <select name="menu_item_caterer_id" class="niyaz-caterer-select">
+                  {{ caterer_options(item.caterer_id) }}
+                </select>
                 <button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>
               </div>
             {% endfor %}

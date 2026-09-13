@@ -22,6 +22,7 @@ PRIORITIES = "priorities"
 MIQAATS = "miqaats"
 NIYAZ = "niyaz"
 PERSONAL_FUNCTIONS = "personal_functions"
+CATERERS = "caterers"
 
 _client: firestore.Client | None = None
 

@@ -419,6 +419,8 @@ table.miqaats td ul li.priority-4 {
   background: var(--bg);
   color: var(--muted);
   cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
 }
 
 .copy-btn:hover {
@@ -844,12 +846,53 @@ li.personal-function {
   align-items: center;
 }
 
+.reorder-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.reorder-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  flex-shrink: 0;
+}
+
+.reorder-btn {
+  width: 1.4rem;
+  height: 1.05rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.65rem;
+  line-height: 1;
+  padding: 0;
+}
+
+.reorder-btn:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+.caterer-list {
+  margin-top: 1rem;
+}
+
 .niyaz-item-row input[type="text"] {
   flex: 2;
 }
 
 .niyaz-item-row input.niyaz-amount {
   flex: 1;
+}
+
+.niyaz-item-row select.niyaz-caterer-select {
+  flex: 1;
+  min-width: 0;
 }
 
 .niyaz-remove-item {
@@ -1506,6 +1549,10 @@ footer code {
 
   .niyaz-item-row input.niyaz-amount {
     flex: 1 1 auto;
+  }
+
+  .niyaz-item-row select.niyaz-caterer-select {
+    flex: 1 1 100%;
   }
 
   table.miqaats td.niyaz-cell {

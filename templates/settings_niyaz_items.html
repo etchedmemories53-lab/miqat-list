@@ -1,32 +1,104 @@
 {% extends "base.html" %}
 
-{% block title %}Niyaz Default Items &mdash; Settings{% endblock %}
+{% block title %}Niyaz Settings{% endblock %}
 
 {% block content %}
     <div class="page-header">
-      <h1>Niyaz Default Items</h1>
+      <h1>Niyaz Settings</h1>
       <a class="year-nav" href="{{ url_for('settings.index') }}">&larr; Back to Settings</a>
     </div>
 
-    <p class="admin-note">
-      These items are pre-filled whenever someone opens a new Niyaz Details form. People can still add or remove
-      items per occurrence &mdash; this just controls the starting list.
-    </p>
+    <div class="form-tabs" role="tablist">
+      <button type="button" class="form-tab" data-tab="finance" aria-selected="{{ 'true' if active_tab == 'finance' else 'false' }}">Finance</button>
+      <button type="button" class="form-tab" data-tab="menu" aria-selected="{{ 'true' if active_tab == 'menu' else 'false' }}">Menu</button>
+      <button type="button" class="form-tab" data-tab="caterers" aria-selected="{{ 'true' if active_tab == 'caterers' else 'false' }}">Caterers</button>
+    </div>
 
-    {% if error %}<p class="none">{{ error }}</p>{% endif %}
+    <div class="form-tab-panel" id="tab-panel-finance" {{ "hidden" if active_tab != "finance" else "" }}>
+      <p class="admin-note">
+        Pre-filled whenever someone opens a new Niyaz Details form. People can still add or remove items per
+        occurrence &mdash; this just controls the starting list and its order.
+      </p>
 
-    <form method="post" action="{{ url_for('settings.save_niyaz_items') }}" class="miqaat-form">
-      <div id="niyaz-default-item-rows">
-        {% for item in items %}
-          <div class="niyaz-item-row">
-            <input type="text" name="item_label" value="{{ item }}" placeholder="Item name" required>
-            <button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>
-          </div>
-        {% endfor %}
-      </div>
-      <button type="button" id="niyaz-add-default-item" class="niyaz-add-btn">+ Add default item</button>
-      <button type="submit">Save Default Items</button>
-    </form>
+      {% if finance_error %}<p class="none">{{ finance_error }}</p>{% endif %}
+
+      <form method="post" action="{{ url_for('settings.save_niyaz_items') }}" class="miqaat-form">
+        <div id="finance-default-item-rows" class="reorder-rows">
+          {% for item in finance_items %}
+            <div class="niyaz-item-row reorder-row">
+              <div class="reorder-controls">
+                <button type="button" class="reorder-btn reorder-up" aria-label="Move up">&uarr;</button>
+                <button type="button" class="reorder-btn reorder-down" aria-label="Move down">&darr;</button>
+              </div>
+              <input type="text" name="item_label" value="{{ item }}" placeholder="Item name" required>
+              <button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="niyaz-add-btn" data-add-target="finance-default-item-rows">+ Add default item</button>
+        <button type="submit">Save Finance Defaults</button>
+      </form>
+    </div>
+
+    <div class="form-tab-panel" id="tab-panel-menu" {{ "hidden" if active_tab != "menu" else "" }}>
+      <p class="admin-note">
+        Pre-filled whenever someone opens the Menu tab on a new Niyaz Details form. Reorder or edit the starting
+        list here.
+      </p>
+
+      {% if menu_error %}<p class="none">{{ menu_error }}</p>{% endif %}
+
+      <form method="post" action="{{ url_for('settings.save_niyaz_menu_items') }}" class="miqaat-form">
+        <div id="menu-default-item-rows" class="reorder-rows">
+          {% for item in menu_items %}
+            <div class="niyaz-item-row reorder-row">
+              <div class="reorder-controls">
+                <button type="button" class="reorder-btn reorder-up" aria-label="Move up">&uarr;</button>
+                <button type="button" class="reorder-btn reorder-down" aria-label="Move down">&darr;</button>
+              </div>
+              <input type="text" name="item_label" value="{{ item }}" placeholder="Item name" required>
+              <button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+        <button type="button" class="niyaz-add-btn" data-add-target="menu-default-item-rows">+ Add default item</button>
+        <button type="submit">Save Menu Defaults</button>
+      </form>
+    </div>
+
+    <div class="form-tab-panel" id="tab-panel-caterers" {{ "hidden" if active_tab != "caterers" else "" }}>
+      <p class="admin-note">Caterers can be selected from a dropdown in both the Niyaz Finance and Menu tabs.</p>
+
+      <a class="add-link" href="{{ url_for('settings.new_caterer_form') }}">+ Add Caterer</a>
+
+      {% if caterers %}
+        <ul class="access-list caterer-list">
+          {% for c in caterers %}
+            <li class="access-row">
+              <div class="access-user">
+                <div>
+                  <div class="access-name">{{ c.name }}</div>
+                  <div class="access-email">
+                    {{ c.phone or '' }}{% if c.phone and c.email %} &middot; {% endif %}{{ c.email or '' }}
+                    {% if c.its %} &middot; ITS {{ c.its }}{% endif %}
+                  </div>
+                  {% if c.specialities %}<div class="access-email">{{ c.specialities }}</div>{% endif %}
+                </div>
+              </div>
+              <div class="access-actions">
+                <a class="copy-btn" href="{{ url_for('settings.edit_caterer_form', caterer_id=c.id) }}">Edit</a>
+                <form method="post" action="{{ url_for('settings.delete_caterer', caterer_id=c.id) }}" class="copy-form"
+                      onsubmit="return confirm('Delete this caterer?');">
+                  <button type="submit" class="remove-btn">Delete</button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="none">No caterers added yet.</p>
+      {% endif %}
+    </div>
 {% endblock %}
 
 {% block scripts %}

@@ -1,15 +1,23 @@
 (function () {
   "use strict";
 
-  var rows = document.getElementById("niyaz-item-rows");
-  var addBtn = document.getElementById("niyaz-add-item");
+  function catererOptionsHtml() {
+    var tpl = document.getElementById("caterer-options-template");
+    return tpl ? tpl.innerHTML : "";
+  }
+
+  var costRows = document.getElementById("niyaz-item-rows");
+  var catererExpenseRows = document.getElementById("niyaz-caterer-expense-rows");
+  var addItemBtn = document.getElementById("niyaz-add-item");
+  var addCatererExpenseBtn = document.getElementById("niyaz-add-caterer-expense");
   var thalsInput = document.getElementById("thals-input");
   var totalEl = document.getElementById("niyaz-total");
   var perThalEl = document.getElementById("niyaz-per-thal");
-  if (rows && addBtn && thalsInput && totalEl && perThalEl) {
+
+  if (costRows && thalsInput && totalEl && perThalEl) {
     var recalc = function () {
       var total = 0;
-      rows.querySelectorAll(".niyaz-amount").forEach(function (input) {
+      document.querySelectorAll("#niyaz-item-rows .niyaz-amount, #niyaz-caterer-expense-rows .niyaz-amount").forEach(function (input) {
         var val = parseFloat(input.value);
         if (!isNaN(val)) total += val;
       });
@@ -28,20 +36,36 @@
       });
     };
 
-    rows.querySelectorAll(".niyaz-item-row").forEach(bindRow);
+    if (costRows) costRows.querySelectorAll(".niyaz-item-row").forEach(bindRow);
+    if (catererExpenseRows) catererExpenseRows.querySelectorAll(".niyaz-item-row").forEach(bindRow);
     thalsInput.addEventListener("input", recalc);
 
-    addBtn.addEventListener("click", function () {
-      var row = document.createElement("div");
-      row.className = "niyaz-item-row";
-      row.innerHTML =
-        '<input type="text" name="item_label" placeholder="Item" required>' +
-        '<input type="number" name="item_amount" placeholder="Amount" min="0" step="0.01" class="niyaz-amount">' +
-        '<button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>';
-      rows.appendChild(row);
-      bindRow(row);
-      row.querySelector("input").focus();
-    });
+    if (addItemBtn) {
+      addItemBtn.addEventListener("click", function () {
+        var row = document.createElement("div");
+        row.className = "niyaz-item-row";
+        row.innerHTML =
+          '<input type="text" name="item_label" placeholder="Item" required>' +
+          '<input type="number" name="item_amount" placeholder="Amount" min="0" step="0.01" class="niyaz-amount">' +
+          '<button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>';
+        costRows.appendChild(row);
+        bindRow(row);
+        row.querySelector("input").focus();
+      });
+    }
+
+    if (addCatererExpenseBtn && catererExpenseRows) {
+      addCatererExpenseBtn.addEventListener("click", function () {
+        var row = document.createElement("div");
+        row.className = "niyaz-item-row";
+        row.innerHTML =
+          '<select name="caterer_expense_caterer_id" class="niyaz-caterer-select">' + catererOptionsHtml() + "</select>" +
+          '<input type="number" name="caterer_expense_amount" placeholder="Amount" min="0" step="0.01" class="niyaz-amount">' +
+          '<button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>';
+        catererExpenseRows.appendChild(row);
+        bindRow(row);
+      });
+    }
 
     recalc();
   }
@@ -63,6 +87,7 @@
       row.innerHTML =
         '<input type="text" name="menu_item_label" placeholder="Item">' +
         '<input type="text" name="menu_item_details" placeholder="Details / specifics">' +
+        '<select name="menu_item_caterer_id" class="niyaz-caterer-select">' + catererOptionsHtml() + "</select>" +
         '<button type="button" class="niyaz-remove-item" aria-label="Remove item">&times;</button>';
       menuRows.appendChild(row);
       bindMenuRow(row);

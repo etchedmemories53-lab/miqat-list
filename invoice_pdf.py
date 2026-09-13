@@ -72,12 +72,14 @@ def build(miqaat_title: str, gregorian_date: str, record: dict) -> bytes:
     story.append(Spacer(1, 0.3 * inch))
 
     line_items = record.get("line_items") or []
-    total = niyaz.total_cost(line_items)
-    per_thal = niyaz.cost_per_thal(line_items, record.get("thals"))
+    caterer_expenses = record.get("caterer_expenses") or []
+    cost_rows = niyaz.combined_cost_rows(line_items, caterer_expenses)
+    total = niyaz.grand_total(line_items, caterer_expenses)
+    per_thal = niyaz.cost_per_thal(line_items, record.get("thals"), caterer_expenses)
     menu_items = [item for item in (record.get("menu_items") or []) if item.get("label") or item.get("details")]
 
     item_rows = [["Item", "Amount"]]
-    item_rows += [[item.get("label", ""), f"${item.get('amount') or 0:.2f}"] for item in line_items]
+    item_rows += [[item.get("label", ""), f"${item.get('amount') or 0:.2f}"] for item in cost_rows]
     item_rows.append(["Total", f"${total:.2f}"])
     item_rows.append(["Cost per Thal", f"${per_thal:.2f}" if per_thal is not None else "—"])
 
