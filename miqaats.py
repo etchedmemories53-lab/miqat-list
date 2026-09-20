@@ -29,16 +29,21 @@ ever user-added, straight into the HOSTED_PRIORITY_ID bucket.
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 from google.cloud import firestore
 
 import db
-from hijri import MONTH_NAMES, HijriDate
+from hijri import MONTH_NAMES, MONTH_NAMES_SHORT, HijriDate, days_in_month
 
 HOSTED_PRIORITY_ID = "4"
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+_MONTH_LOOKUP = {name.lower(): i for i, name in enumerate(MONTH_NAMES)}
+_MONTH_LOOKUP.update({name.lower(): i for i, name in enumerate(MONTH_NAMES_SHORT)})
+_WEEKDAY_LOOKUP = {name.lower(): i for i, name in enumerate(WEEKDAY_NAMES)}
 
 
 def _effective_month_day(data: dict, hijri_year: int) -> tuple[int, int]:
@@ -50,6 +55,69 @@ def _effective_month_day(data: dict, hijri_year: int) -> tuple[int, int]:
         if override:
             return override["hijri_month"], override["hijri_day"]
     return data["hijri_month"], data["hijri_day"]
+
+
+def occurrence_date_for_year(data: dict, hijri_year: int):
+    """The Gregorian date this hosted miqaat's Niyaz would be keyed under for
+    hijri_year - None for "weekly" recurrence, which has no single date (it
+    happens every week, not once a year)."""
+    if data.get("recurrence_type", "hijri") == "weekly":
+        return None
+    month, day = _effective_month_day(data, hijri_year)
+    return HijriDate(hijri_year, month, day).to_gregorian()
+
+
+def _parse_hijri_date_text(text: str) -> Optional[tuple[int, int]]:
+    """"10 Moharram" or "10 Moharram al-Haraam" -> (month, day). Accepts
+    either the full honorific month name or its short form. None if the
+    text doesn't match or the day is out of range for that month."""
+    match = re.match(r"^\s*(\d{1,2})\s+(.+?)\s*$", text)
+    if not match:
+        return None
+    day = int(match.group(1))
+    month = _MONTH_LOOKUP.get(match.group(2).strip().lower())
+    if month is None or not (1 <= day <= days_in_month(2, month)):
+        return None
+    return month, day
+
+
+def parse_recurrence_text(text: str) -> Optional[dict]:
+    """Parses the free-text "Recurs" column (bulk-edit table) back into
+    structured recurrence fields, accepting the exact formats used to
+    display it:
+      "every Thursday"              -> weekly
+      "10 Moharram al-Haraam"       -> hijri (short "10 Moharram" also works)
+      "1 Moharram al-Haraam – 10 Moharram al-Haraam" -> hijri_range
+                                        ("-" or "to" as the separator also works)
+    Returns None if the text doesn't match any of these shapes, so the
+    caller can reject the edit rather than silently guessing.
+    """
+    text = text.strip()
+    if not text:
+        return None
+
+    every_match = re.match(r"^every\s+(\w+)$", text, re.IGNORECASE)
+    if every_match:
+        weekday = _WEEKDAY_LOOKUP.get(every_match.group(1).lower())
+        return {"recurrence_type": "weekly", "weekday": weekday} if weekday is not None else None
+
+    for sep in (" – ", " - ", " to "):
+        if sep in text:
+            start_text, end_text = text.split(sep, 1)
+            start = _parse_hijri_date_text(start_text)
+            end = _parse_hijri_date_text(end_text)
+            if not start or not end:
+                return None
+            if HijriDate(2, *end).day_of_year() < HijriDate(2, *start).day_of_year():
+                return None
+            return {
+                "recurrence_type": "hijri_range",
+                "hijri_month": start[0], "hijri_day": start[1],
+                "end_hijri_month": end[0], "end_hijri_day": end[1],
+            }
+
+    single = _parse_hijri_date_text(text)
+    return {"recurrence_type": "hijri", "hijri_month": single[0], "hijri_day": single[1]} if single else None
 
 
 def _entry_dict(doc, hijri_year: Optional[int] = None) -> dict:
@@ -81,6 +149,7 @@ def _entry_dict(doc, hijri_year: Optional[int] = None) -> dict:
         "weekday": weekday,
         "recurrence_label": recurrence_label,
         "moved_from": moved_from,
+        "default_thals": data.get("default_thals") if recurrence_type == "weekly" else None,
     }
 
 
@@ -245,6 +314,125 @@ def create_hosted(
     ref = db.client().collection(db.MIQAATS).document()
     ref.set(data)
     return ref.id
+
+
+def _recurrence_update_fields(
+    recurrence_type: str,
+    hijri_month: Optional[int] = None,
+    hijri_day: Optional[int] = None,
+    weekday: Optional[int] = None,
+    end_hijri_month: Optional[int] = None,
+    end_hijri_day: Optional[int] = None,
+) -> dict:
+    """Fields for a Firestore update() that sets one recurrence type and
+    clears whichever fields belong to the other two - shared by update_hosted
+    (one at a time) and bulk_update_hosted (via the Recurs text column)."""
+    data = {
+        "recurrence_type": recurrence_type,
+        "hijri_month": firestore.DELETE_FIELD,
+        "hijri_day": firestore.DELETE_FIELD,
+        "weekday": firestore.DELETE_FIELD,
+        "end_hijri_month": firestore.DELETE_FIELD,
+        "end_hijri_day": firestore.DELETE_FIELD,
+    }
+    if recurrence_type == "hijri":
+        data["hijri_month"] = hijri_month
+        data["hijri_day"] = hijri_day
+    elif recurrence_type == "weekly":
+        data["weekday"] = weekday
+    elif recurrence_type == "hijri_range":
+        data["hijri_month"] = hijri_month
+        data["hijri_day"] = hijri_day
+        data["end_hijri_month"] = end_hijri_month
+        data["end_hijri_day"] = end_hijri_day
+    else:
+        raise ValueError(f"unknown recurrence_type {recurrence_type!r}")
+    return data
+
+
+def update_hosted(
+    miqaat_id: str,
+    title: str,
+    description: Optional[str],
+    phase: str,
+    recurrence_type: str,
+    hijri_month: Optional[int] = None,
+    hijri_day: Optional[int] = None,
+    weekday: Optional[int] = None,
+    end_hijri_month: Optional[int] = None,
+    end_hijri_day: Optional[int] = None,
+) -> None:
+    """Edits a hosted miqaat's own fields in place - preserves copied_from
+    and date_overrides (if any), unlike create_hosted which always starts a
+    brand new doc. Refuses anything whose priority_id isn't HOSTED_PRIORITY_ID.
+    """
+    ref = db.client().collection(db.MIQAATS).document(miqaat_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise ValueError(f"miqaat {miqaat_id!r} does not exist")
+    if snap.to_dict().get("priority_id") != HOSTED_PRIORITY_ID:
+        raise ValueError(f"miqaat {miqaat_id!r} is not a hosted entry - refusing to edit")
+
+    data = {"title": title, "description": description, "phase": phase}
+    data.update(_recurrence_update_fields(recurrence_type, hijri_month, hijri_day, weekday, end_hijri_month, end_hijri_day))
+    ref.update(data)
+
+
+def list_hosted(hijri_year: int) -> list[dict]:
+    """Every hosted miqaat's core editable fields, a read-only recurrence
+    summary, its Gregorian occurrence date in hijri_year (None for weekly
+    entries), and its default_thals (weekly entries only - a fallback count
+    used on any occurrence that doesn't coincide with a specific miqaat's
+    own Niyaz thals). Sorted chronologically by occurrence date, with
+    weekly entries (no single date) at the end, alphabetically."""
+    query = db.client().collection(db.MIQAATS).where("priority_id", "==", HOSTED_PRIORITY_ID)
+    rows = []
+    for doc in query.stream():
+        data = doc.to_dict()
+        occurrence_date = occurrence_date_for_year(data, hijri_year)
+        rows.append({
+            "id": doc.id,
+            "title": data.get("title", ""),
+            "description": data.get("description") or "",
+            "phase": data.get("phase", "day"),
+            "recurrence_summary": _entry_dict(doc)["recurrence_label"] or _hijri_label(data),
+            "occurrence_date": occurrence_date.isoformat() if occurrence_date else None,
+            "default_thals": data.get("default_thals"),
+        })
+    rows.sort(key=lambda r: (r["occurrence_date"] is None, r["occurrence_date"] or "", r["title"].lower()))
+    return rows
+
+
+def _hijri_label(data: dict) -> str:
+    return f"{data.get('hijri_day')} {MONTH_NAMES[data['hijri_month']]}" if data.get("hijri_month") is not None else ""
+
+
+def bulk_update_hosted(updates: list[dict]) -> None:
+    """updates: [{"id", "title", "description", "phase",
+                  "recurrence": dict|None, "default_thals": int|None}, ...].
+    "recurrence", when present, is a dict of parse_recurrence_text()'s shape
+    (recurrence_type + whichever date fields apply) - a row without one
+    keeps its existing recurrence untouched. "default_thals" is only
+    meaningful for weekly rows; omit the key entirely to leave it untouched.
+    Skips any id that isn't actually a hosted entry."""
+    collection = db.client().collection(db.MIQAATS)
+    batch = db.client().batch()
+    for row in updates:
+        ref = collection.document(row["id"])
+        snap = ref.get()
+        if not snap.exists or snap.to_dict().get("priority_id") != HOSTED_PRIORITY_ID:
+            continue
+        data = {
+            "title": row["title"],
+            "description": row["description"],
+            "phase": row["phase"],
+        }
+        if row.get("recurrence"):
+            data.update(_recurrence_update_fields(**row["recurrence"]))
+        if "default_thals" in row:
+            data["default_thals"] = row["default_thals"] if row["default_thals"] is not None else firestore.DELETE_FIELD
+        batch.update(ref, data)
+    batch.commit()
 
 
 def copied_source_ids() -> set[str]:

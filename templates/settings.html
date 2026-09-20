@@ -22,6 +22,10 @@
         <div class="settings-card-title">Niyaz Settings</div>
         <div class="settings-card-desc">Default Finance and Menu items, their order, and the caterer directory.</div>
       </a>
+      <a class="settings-card" href="{{ url_for('export_csv_page') }}">
+        <div class="settings-card-title">Export CSV</div>
+        <div class="settings-card-desc">Pick columns and filter by Niyaz thals before downloading a year's data.</div>
+      </a>
       {% if admin_enabled %}
         <a class="settings-card" href="{{ url_for('admin.index') }}">
           <div class="settings-card-title">Database Browser</div>

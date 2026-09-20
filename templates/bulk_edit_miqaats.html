@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Edit Hosted Miqaats &mdash; Miqat List{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+      <h1>Bulk Edit Hosted Miqaats</h1>
+      <a class="year-nav" href="{{ url_for('index', priority=hosted_priority_id) }}">&larr; Back to app</a>
+    </div>
+
+    <p class="admin-note">
+      Edits Title, Description, Phase, this year's Niyaz Thals, and Recurs. Recurs accepts "10 Moharram al-Haraam",
+      "every Thursday", or a range like "1 Moharram al-Haraam &ndash; 10 Moharram al-Haraam" &mdash; if it can't be
+      understood, that row's date is left unchanged and an error is shown. Use the "Edit form" link for a guided
+      picker instead, or to move just one year's occurrence. Weekly miqaats have no single date, so their Thals is a
+      default that's used whenever no other miqaat coincides that day &mdash; a specific miqaat's own Thals always
+      takes over for its date.
+    </p>
+
+    <form method="get" class="controls bulk-edit-year-form">
+      <label>
+        Hijri Year
+        <input type="number" name="year" value="{{ hijri_year }}" min="1" max="1600">
+      </label>
+      <button type="submit">Go</button>
+    </form>
+
+    {% if error %}<p class="none">{{ error }}</p>{% endif %}
+
+    {% if rows %}
+      <form method="post" action="{{ url_for('save_bulk_edit_miqaats') }}">
+        <input type="hidden" name="year" value="{{ hijri_year }}">
+        <div class="bulk-edit-table-wrap">
+          <table class="bulk-edit-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Description</th>
+                <th>Gregorian Date ({{ hijri_year }}H)</th>
+                <th>Thals</th>
+                <th>Recurs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td>
+                    <input type="hidden" name="id" value="{{ row.id }}">
+                    <input type="hidden" name="occurrence_date" value="{{ row.occurrence_date or '' }}">
+                    <input type="hidden" name="phase" value="{{ row.phase }}">
+                    <input type="text" name="title" value="{{ row.title }}" required>
+                  </td>
+                  <td><input type="text" name="description" value="{{ row.description }}"></td>
+                  <td class="bulk-edit-date">
+                    {{ row.occurrence_date or "—" }}
+                  </td>
+                  <td>
+                    <input type="number" name="thals" min="1" value="{{ row.thals if row.thals is not none else '' }}" placeholder="e.g. 50">
+                    {% if row.thals_is_default %}<span class="bulk-edit-default-note">default</span>{% endif %}
+                  </td>
+                  <td class="bulk-edit-recurrence">
+                    <input type="text" name="recurrence_text" value="{{ row.recurrence_summary }}">
+                    <a href="{{ url_for('edit_miqaat_form', miqaat_id=row.id) }}">Edit form</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <button type="submit">Save All</button>
+      </form>
+    {% else %}
+      <p class="none">No hosted miqaats yet.</p>
+    {% endif %}
+{% endblock %}

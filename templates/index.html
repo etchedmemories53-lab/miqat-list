@@ -30,14 +30,24 @@
           <div id="city-results" class="city-results" hidden></div>
         </div>
       </label>
+      <label class="thals-filter-field">
+        Min Thals
+        <input type="number" name="min_thals" min="1" value="{{ min_thals or '' }}" placeholder="Any">
+      </label>
       <button type="submit">Go</button>
-      <a class="year-nav" href="?year={{ hijri_year - 1 }}&priority={{ priority if priority is not none else '' }}&city_id={{ city.id if city else '' }}">&larr; {{ hijri_year - 1 }}H</a>
-      <a class="year-nav" href="?year={{ hijri_year + 1 }}&priority={{ priority if priority is not none else '' }}&city_id={{ city.id if city else '' }}">{{ hijri_year + 1 }}H &rarr;</a>
-      <a class="csv-link"
-         href="{{ url_for('download_csv', year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">
-        &#8681; Download CSV
-      </a>
+      {% if priority != "4" or (city and city.id != default_city_id) or min_thals %}
+        <a class="year-nav" href="{{ url_for('index', year=hijri_year) }}">Clear Filters</a>
+      {% endif %}
+      <a class="year-nav" href="?year={{ hijri_year - 1 }}&priority={{ priority if priority is not none else '' }}&city_id={{ city.id if city else '' }}&min_thals={{ min_thals or '' }}">&larr; {{ hijri_year - 1 }}H</a>
+      <a class="year-nav" href="?year={{ hijri_year + 1 }}&priority={{ priority if priority is not none else '' }}&city_id={{ city.id if city else '' }}&min_thals={{ min_thals or '' }}">{{ hijri_year + 1 }}H &rarr;</a>
+      {% if current_user.is_admin %}
+        <a class="csv-link"
+           href="{{ url_for('download_csv', year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">
+          &#8681; Download CSV
+        </a>
+      {% endif %}
       <a class="add-link" href="{{ url_for('new_miqaat_form') }}">+ Add Miqat/Majalis</a>
+      <a class="add-link" href="{{ url_for('bulk_edit_miqaats_form') }}">Bulk Edit Hosted Miqaats</a>
     </form>
 
     {% macro miqaat_table(rows) %}
@@ -92,6 +102,8 @@
                         <span class="meta">phase: {{ m.phase }} &middot; priority: {{ m.priority_id }} &mdash; {{ priority_names.get(m.priority_id, m.priority_id) }}{% if m.recurrence_label %} &middot; {{ m.recurrence_label }}{% endif %}</span>
                         {% if m.priority_id == hosted_priority_id %}
                           <div class="hosted-actions">
+                            <a class="copy-btn"
+                               href="{{ url_for('edit_miqaat_form', miqaat_id=m.id, year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Edit</a>
                             {% if m.recurrence_type == "hijri" %}
                               <a class="copy-btn"
                                  href="{{ url_for('move_miqaat_date_form', miqaat_id=m.id, hijri_year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Move Date</a>
@@ -129,7 +141,7 @@
                         {% if summary %}
                           <div class="niyaz-summary">
                             <div class="niyaz-host-name">{{ summary.host_name }}</div>
-                            <div class="niyaz-total">${{ "%.2f"|format(summary.total_cost) }}</div>
+                            <div class="niyaz-total">${{ "%.2f"|format(summary.total_cost) }}{% if summary.thals %} &middot; {{ summary.thals }} thals{% endif %}</div>
                           </div>
                           <div class="niyaz-actions">
                             <a class="niyaz-btn has-niyaz"
@@ -145,6 +157,11 @@
                             </form>
                           </div>
                         {% else %}
+                          {% if m.recurrence_type == "weekly" and m.default_thals %}
+                            <div class="niyaz-summary">
+                              <div class="niyaz-total">~{{ m.default_thals }} thals <span class="bulk-edit-default-note">(default)</span></div>
+                            </div>
+                          {% endif %}
                           <a class="niyaz-btn"
                              href="{{ url_for('niyaz_form', miqaat_id=m.id, gregorian_date=entry.gregorian_date, year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Add Niyaz Details</a>
                         {% endif %}

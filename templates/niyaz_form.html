@@ -84,23 +84,23 @@
         </div>
 
         <fieldset class="niyaz-host">
-          <legend>Host Details</legend>
+          <legend>Host Details <span class="optional">(optional)</span></legend>
           <label>
             Host Name
-            <input type="text" name="host_name" required value="{{ record.host_name if record else '' }}">
+            <input type="text" name="host_name" value="{{ record.host_name if record else '' }}">
           </label>
           <label>
             Host ITS
-            <input type="text" name="host_its" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric"
+            <input type="text" name="host_its" pattern="[0-9]{8}" maxlength="8" inputmode="numeric"
                    title="8-digit ITS number" value="{{ record.host_its if record else '' }}">
           </label>
           <label>
             Email
-            <input type="email" name="host_email" required value="{{ record.host_email if record else '' }}">
+            <input type="email" name="host_email" value="{{ record.host_email if record else '' }}">
           </label>
           <label>
             Phone
-            <input type="tel" name="host_phone" required pattern="^\+?[0-9 ()\-]{7,20}$"
+            <input type="tel" name="host_phone" pattern="^\+?[0-9 ()\-]{7,20}$"
                    title="A valid phone number" value="{{ record.host_phone if record else '' }}">
           </label>
         </fieldset>

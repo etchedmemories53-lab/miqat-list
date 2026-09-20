@@ -418,6 +418,89 @@ table.miqaats td ul li.priority-4 {
   margin-top: 0.15rem;
 }
 
+.thals-filter-field input {
+  width: 6rem;
+}
+
+.bulk-edit-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+table.bulk-edit-table {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+}
+
+table.bulk-edit-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  padding: 0 0.5rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+table.bulk-edit-table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+table.bulk-edit-table input[type="text"],
+table.bulk-edit-table input[type="number"],
+table.bulk-edit-table select {
+  width: 100%;
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.bulk-edit-recurrence {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.bulk-edit-recurrence a {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.bulk-edit-recurrence a:hover {
+  text-decoration: underline;
+}
+
+.bulk-edit-year-form {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+}
+
+.bulk-edit-na {
+  color: var(--muted);
+  cursor: help;
+}
+
+.bulk-edit-date {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.bulk-edit-default-note {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
 .hosted-actions .copy-form {
   margin-top: 0;
 }
@@ -908,6 +991,12 @@ li.personal-function {
 
 .caterer-list {
   margin-top: 1rem;
+}
+
+.export-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem;
 }
 
 .niyaz-item-row input[type="text"] {

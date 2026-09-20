@@ -12,6 +12,7 @@ import auth
 import caterers
 import cities
 import db
+import export_settings
 import invoice_pdf
 import mailer
 import miqaats
@@ -198,28 +199,63 @@ def _resolve_year_view_args() -> tuple[int, str | None, dict | None]:
     return hijri_year, priority, _resolve_city()
 
 
+def _thals_for_entry(m: dict, gregorian_date: str, niyaz_summaries: dict) -> int:
+    """The thals count this row would show in the Niyaz column - a real
+    Niyaz record's thals if one exists for this exact date, otherwise a
+    weekly miqaat's default_thals fallback, otherwise 0."""
+    summary = niyaz_summaries.get(f"{m['id']}__{gregorian_date}")
+    if summary:
+        return summary.get("thals") or 0
+    if m.get("recurrence_type") == "weekly":
+        return m.get("default_thals") or 0
+    return 0
+
+
+def _filter_by_min_thals(entries: list[dict], min_thals: int | None, niyaz_summaries: dict) -> list[dict]:
+    """Keeps only miqaats whose Niyaz (or, for weekly entries with no Niyaz
+    of their own, default_thals) has at least min_thals, dropping a whole
+    day if nothing on it still qualifies. Personal functions never have
+    Niyaz, so they're dropped whenever this filter is active."""
+    if min_thals is None:
+        return entries
+    filtered = []
+    for entry in entries:
+        kept = [
+            m for m in entry["miqaats"]
+            if m.get("kind") != "personal"
+            and _thals_for_entry(m, entry["gregorian_date"], niyaz_summaries) >= min_thals
+        ]
+        if kept:
+            filtered.append({**entry, "miqaats": kept})
+    return filtered
+
+
 @app.get("/")
 @auth.login_required
 def index():
     today_iso = date.today().isoformat()
     hijri_year, priority, city = _resolve_year_view_args()
-
-    entries = _year_payload(hijri_year, priority, city)
-    past_entries = [e for e in entries if e["gregorian_date"] < today_iso]
-    upcoming_entries = [e for e in entries if e["gregorian_date"] >= today_iso]
+    min_thals = request.args.get("min_thals", type=int)
 
     priority_names = {pid: p["name"] for pid, p in db.all_priorities().items()}
     copied_ids = miqaats.copied_source_ids()
     niyaz_summaries = niyaz.summary_index()
 
+    entries = _year_payload(hijri_year, priority, city)
+    entries = _filter_by_min_thals(entries, min_thals, niyaz_summaries)
+    past_entries = [e for e in entries if e["gregorian_date"] < today_iso]
+    upcoming_entries = [e for e in entries if e["gregorian_date"] >= today_iso]
+
     return render_template(
         "index.html",
         hijri_year=hijri_year,
         priority=priority,
+        min_thals=min_thals,
         past_entries=past_entries,
         upcoming_entries=upcoming_entries,
         today_iso=today_iso,
         city=city,
+        default_city_id=cities.DEFAULT_CITY_ID,
         priority_names=priority_names,
         hosted_priority_id=miqaats.HOSTED_PRIORITY_ID,
         copied_ids=copied_ids,
@@ -243,6 +279,57 @@ def new_miqaat_form():
     )
 
 
+def _parse_recurrence_form(form) -> tuple[str, dict, list[str]]:
+    """Shared by create_miqaat and update_miqaat - parses and validates
+    whichever recurrence-type fields apply, returning
+    (recurrence_type, {hijri_month, hijri_day, weekday, end_hijri_month, end_hijri_day}, errors)."""
+    recurrence_type = form.get("recurrence_type", "hijri")
+    errors = []
+    fields = {"hijri_month": None, "hijri_day": None, "weekday": None, "end_hijri_month": None, "end_hijri_day": None}
+
+    if recurrence_type == "hijri":
+        fields["hijri_month"] = form.get("hijri_month", type=int)
+        fields["hijri_day"] = form.get("hijri_day", type=int)
+        if fields["hijri_month"] is None or not (0 <= fields["hijri_month"] <= 11):
+            errors.append("Pick a valid Hijri month.")
+        else:
+            max_day = days_in_month(2, fields["hijri_month"])  # year=2 is a Kabisa year, so Zilhaj allows 30
+            if fields["hijri_day"] is None or not (1 <= fields["hijri_day"] <= max_day):
+                errors.append(f"Hijri day must be between 1 and {max_day} for {MONTH_NAMES[fields['hijri_month']]}.")
+    elif recurrence_type == "weekly":
+        fields["weekday"] = form.get("weekday", type=int)
+        if fields["weekday"] is None or not (0 <= fields["weekday"] <= 6):
+            errors.append("Pick a valid day of week.")
+    elif recurrence_type == "hijri_range":
+        fields["hijri_month"] = form.get("range_start_month", type=int)
+        fields["hijri_day"] = form.get("range_start_day", type=int)
+        fields["end_hijri_month"] = form.get("range_end_month", type=int)
+        fields["end_hijri_day"] = form.get("range_end_day", type=int)
+
+        if fields["hijri_month"] is None or not (0 <= fields["hijri_month"] <= 11):
+            errors.append("Pick a valid start Hijri month.")
+        if fields["end_hijri_month"] is None or not (0 <= fields["end_hijri_month"] <= 11):
+            errors.append("Pick a valid end Hijri month.")
+
+        if not errors:
+            start_max_day = days_in_month(2, fields["hijri_month"])
+            end_max_day = days_in_month(2, fields["end_hijri_month"])
+            if fields["hijri_day"] is None or not (1 <= fields["hijri_day"] <= start_max_day):
+                errors.append(f"Start day must be between 1 and {start_max_day} for {MONTH_NAMES[fields['hijri_month']]}.")
+            if fields["end_hijri_day"] is None or not (1 <= fields["end_hijri_day"] <= end_max_day):
+                errors.append(f"End day must be between 1 and {end_max_day} for {MONTH_NAMES[fields['end_hijri_month']]}.")
+
+        if not errors:
+            start_doy = HijriDate(2, fields["hijri_month"], fields["hijri_day"]).day_of_year()
+            end_doy = HijriDate(2, fields["end_hijri_month"], fields["end_hijri_day"]).day_of_year()
+            if end_doy < start_doy:
+                errors.append("End date must be on or after the start date within the same Hijri year.")
+    else:
+        errors.append("Invalid recurrence type.")
+
+    return recurrence_type, fields, errors
+
+
 @app.post("/miqaats/new")
 @auth.login_required
 def create_miqaat():
@@ -250,7 +337,6 @@ def create_miqaat():
     title = form.get("title", "").strip()
     description = form.get("description", "").strip()
     phase = form.get("phase", "day")
-    recurrence_type = form.get("recurrence_type", "hijri")
 
     errors = []
     if not title:
@@ -258,46 +344,8 @@ def create_miqaat():
     if phase not in ("day", "night"):
         errors.append("Phase must be day or night.")
 
-    hijri_month = hijri_day = weekday = end_hijri_month = end_hijri_day = None
-    if recurrence_type == "hijri":
-        hijri_month = form.get("hijri_month", type=int)
-        hijri_day = form.get("hijri_day", type=int)
-        if hijri_month is None or not (0 <= hijri_month <= 11):
-            errors.append("Pick a valid Hijri month.")
-        else:
-            max_day = days_in_month(2, hijri_month)  # year=2 is a Kabisa year, so Zilhaj allows 30
-            if hijri_day is None or not (1 <= hijri_day <= max_day):
-                errors.append(f"Hijri day must be between 1 and {max_day} for {MONTH_NAMES[hijri_month]}.")
-    elif recurrence_type == "weekly":
-        weekday = form.get("weekday", type=int)
-        if weekday is None or not (0 <= weekday <= 6):
-            errors.append("Pick a valid day of week.")
-    elif recurrence_type == "hijri_range":
-        hijri_month = form.get("range_start_month", type=int)
-        hijri_day = form.get("range_start_day", type=int)
-        end_hijri_month = form.get("range_end_month", type=int)
-        end_hijri_day = form.get("range_end_day", type=int)
-
-        if hijri_month is None or not (0 <= hijri_month <= 11):
-            errors.append("Pick a valid start Hijri month.")
-        if end_hijri_month is None or not (0 <= end_hijri_month <= 11):
-            errors.append("Pick a valid end Hijri month.")
-
-        if not errors:
-            start_max_day = days_in_month(2, hijri_month)
-            end_max_day = days_in_month(2, end_hijri_month)
-            if hijri_day is None or not (1 <= hijri_day <= start_max_day):
-                errors.append(f"Start day must be between 1 and {start_max_day} for {MONTH_NAMES[hijri_month]}.")
-            if end_hijri_day is None or not (1 <= end_hijri_day <= end_max_day):
-                errors.append(f"End day must be between 1 and {end_max_day} for {MONTH_NAMES[end_hijri_month]}.")
-
-        if not errors:
-            start_doy = HijriDate(2, hijri_month, hijri_day).day_of_year()
-            end_doy = HijriDate(2, end_hijri_month, end_hijri_day).day_of_year()
-            if end_doy < start_doy:
-                errors.append("End date must be on or after the start date within the same Hijri year.")
-    else:
-        errors.append("Invalid recurrence type.")
+    recurrence_type, fields, recurrence_errors = _parse_recurrence_form(form)
+    errors += recurrence_errors
 
     if errors:
         return render_template(
@@ -313,11 +361,11 @@ def create_miqaat():
         description=description or None,
         phase=phase,
         recurrence_type=recurrence_type,
-        hijri_month=hijri_month,
-        hijri_day=hijri_day,
-        weekday=weekday,
-        end_hijri_month=end_hijri_month,
-        end_hijri_day=end_hijri_day,
+        hijri_month=fields["hijri_month"],
+        hijri_day=fields["hijri_day"],
+        weekday=fields["weekday"],
+        end_hijri_month=fields["end_hijri_month"],
+        end_hijri_day=fields["end_hijri_day"],
     )
     return redirect(url_for("index", priority=miqaats.HOSTED_PRIORITY_ID))
 
@@ -403,6 +451,212 @@ def remove_hosted_miqaat(doc_id: str):
     raw_priority = request.form.get("priority", "")
     city_id = request.form.get("city_id", "")
     return redirect(url_for("index", year=year, priority=raw_priority, city_id=city_id))
+
+
+def _edit_miqaat_form_dict(data: dict) -> dict:
+    recurrence_type = data.get("recurrence_type", "hijri")
+    form = {
+        "title": data.get("title", ""),
+        "description": data.get("description") or "",
+        "phase": data.get("phase", "day"),
+        "recurrence_type": recurrence_type,
+    }
+    if recurrence_type == "hijri":
+        form["hijri_month"] = str(data.get("hijri_month"))
+        form["hijri_day"] = data.get("hijri_day")
+    elif recurrence_type == "weekly":
+        form["weekday"] = str(data.get("weekday"))
+    elif recurrence_type == "hijri_range":
+        form["range_start_month"] = str(data.get("hijri_month"))
+        form["range_start_day"] = data.get("hijri_day")
+        form["range_end_month"] = str(data.get("end_hijri_month"))
+        form["range_end_day"] = data.get("end_hijri_day")
+    return form
+
+
+@app.get("/miqaats/<miqaat_id>/edit")
+@auth.login_required
+def edit_miqaat_form(miqaat_id: str):
+    snap = db.client().collection(db.MIQAATS).document(miqaat_id).get()
+    if not snap.exists:
+        return "miqaat not found", 404
+    data = snap.to_dict()
+    if data.get("priority_id") != miqaats.HOSTED_PRIORITY_ID:
+        return "only hosted miqaats can be edited", 400
+
+    return render_template(
+        "edit_miqaat_form.html",
+        miqaat_id=miqaat_id,
+        month_names=MONTH_NAMES,
+        weekday_names=miqaats.WEEKDAY_NAMES,
+        error=None,
+        form=_edit_miqaat_form_dict(data),
+        year=request.args.get("year", type=int),
+        priority=request.args.get("priority", ""),
+        city_id=request.args.get("city_id", ""),
+    )
+
+
+@app.post("/miqaats/<miqaat_id>/edit")
+@auth.login_required
+def update_miqaat(miqaat_id: str):
+    snap = db.client().collection(db.MIQAATS).document(miqaat_id).get()
+    if not snap.exists:
+        return "miqaat not found", 404
+    if snap.to_dict().get("priority_id") != miqaats.HOSTED_PRIORITY_ID:
+        return "only hosted miqaats can be edited", 400
+
+    form = request.form
+    title = form.get("title", "").strip()
+    description = form.get("description", "").strip()
+    phase = form.get("phase", "day")
+
+    errors = []
+    if not title:
+        errors.append("Title is required.")
+    if phase not in ("day", "night"):
+        errors.append("Phase must be day or night.")
+
+    recurrence_type, fields, recurrence_errors = _parse_recurrence_form(form)
+    errors += recurrence_errors
+
+    if errors:
+        return render_template(
+            "edit_miqaat_form.html",
+            miqaat_id=miqaat_id,
+            month_names=MONTH_NAMES,
+            weekday_names=miqaats.WEEKDAY_NAMES,
+            error=" ".join(errors),
+            form=form,
+            year=form.get("year", type=int),
+            priority=form.get("priority", ""),
+            city_id=form.get("city_id", ""),
+        ), 400
+
+    miqaats.update_hosted(
+        miqaat_id,
+        title=title,
+        description=description or None,
+        phase=phase,
+        recurrence_type=recurrence_type,
+        hijri_month=fields["hijri_month"],
+        hijri_day=fields["hijri_day"],
+        weekday=fields["weekday"],
+        end_hijri_month=fields["end_hijri_month"],
+        end_hijri_day=fields["end_hijri_day"],
+    )
+
+    return redirect(url_for(
+        "index",
+        year=form.get("year", type=int),
+        priority=form.get("priority", ""),
+        city_id=form.get("city_id", ""),
+    ))
+
+
+def _bulk_edit_rows_with_thals(hijri_year: int) -> list[dict]:
+    rows = miqaats.list_hosted(hijri_year)
+    niyaz_by_key = niyaz.all_records()
+    for row in rows:
+        if row["occurrence_date"]:
+            record = niyaz_by_key.get(f"{row['id']}__{row['occurrence_date']}")
+            row["thals"] = record.get("thals") if record else None
+            row["thals_is_default"] = False
+        else:
+            row["thals"] = row["default_thals"]
+            row["thals_is_default"] = True
+    return rows
+
+
+@app.get("/miqaats/bulk-edit")
+@auth.login_required
+def bulk_edit_miqaats_form():
+    hijri_year = request.args.get("year", type=int) or HijriDate.from_gregorian(date.today()).year
+    return render_template(
+        "bulk_edit_miqaats.html",
+        rows=_bulk_edit_rows_with_thals(hijri_year),
+        error=None,
+        hosted_priority_id=miqaats.HOSTED_PRIORITY_ID,
+        hijri_year=hijri_year,
+    )
+
+
+@app.post("/miqaats/bulk-edit")
+@auth.login_required
+def save_bulk_edit_miqaats():
+    form = request.form
+    hijri_year = form.get("year", type=int) or HijriDate.from_gregorian(date.today()).year
+    ids = form.getlist("id")
+    titles = form.getlist("title")
+    descriptions = form.getlist("description")
+    phases = form.getlist("phase")
+    occurrence_dates = form.getlist("occurrence_date")
+    thals_list = form.getlist("thals")
+    recurrence_texts = form.getlist("recurrence_text")
+
+    updates = []
+    errors = []
+    for miqaat_id, title, description, phase, occurrence_date, thals_raw, recurrence_text in zip(
+        ids, titles, descriptions, phases, occurrence_dates, thals_list, recurrence_texts
+    ):
+        title = title.strip()
+        description = description.strip()
+        thals_raw = thals_raw.strip()
+        recurrence_text = recurrence_text.strip()
+        if not title:
+            errors.append("Title is required for every row.")
+        if phase not in ("day", "night"):
+            errors.append("Phase must be day or night for every row.")
+        if thals_raw and not thals_raw.isdigit():
+            errors.append("Thals must be a whole number.")
+
+        recurrence = miqaats.parse_recurrence_text(recurrence_text)
+        if recurrence is None:
+            errors.append(f"Couldn't understand the recurrence \"{recurrence_text}\" for {title or miqaat_id}.")
+
+        updates.append({
+            "id": miqaat_id, "title": title, "description": description or None, "phase": phase,
+            "occurrence_date": occurrence_date, "thals_raw": thals_raw,
+            "recurrence_text": recurrence_text, "recurrence": recurrence,
+        })
+
+    errors = list(dict.fromkeys(errors))
+
+    if errors:
+        rows = [
+            {
+                "id": u["id"], "title": u["title"], "description": u["description"] or "", "phase": u["phase"],
+                "recurrence_summary": u["recurrence_text"],
+                "occurrence_date": miqaats.occurrence_date_for_year(u["recurrence"], hijri_year) if u["recurrence"] else u["occurrence_date"],
+                "thals": int(u["thals_raw"]) if u["thals_raw"] else None,
+            }
+            for u in updates
+        ]
+        for row in rows:
+            if isinstance(row["occurrence_date"], date):
+                row["occurrence_date"] = row["occurrence_date"].isoformat()
+            row["thals_is_default"] = not row["occurrence_date"]
+        return render_template(
+            "bulk_edit_miqaats.html", rows=rows, error=" ".join(errors),
+            hosted_priority_id=miqaats.HOSTED_PRIORITY_ID, hijri_year=hijri_year,
+        ), 400
+
+    miqaats.bulk_update_hosted([
+        {
+            "id": u["id"], "title": u["title"], "description": u["description"], "phase": u["phase"], "recurrence": u["recurrence"],
+            **({"default_thals": int(u["thals_raw"]) if u["thals_raw"] else None} if u["recurrence"]["recurrence_type"] == "weekly" else {}),
+        }
+        for u in updates
+    ])
+    for u in updates:
+        # Recompute from the just-parsed recurrence (not the hidden field captured
+        # at page-load) so a date change and a thals change in the same save land
+        # on the correct occurrence.
+        occurrence_date = miqaats.occurrence_date_for_year(u["recurrence"], hijri_year)
+        if occurrence_date:
+            niyaz.set_thals(u["id"], occurrence_date.isoformat(), int(u["thals_raw"]) if u["thals_raw"] else None)
+
+    return redirect(url_for("bulk_edit_miqaats_form", year=hijri_year))
 
 
 def _move_date_context(miqaat_id: str, hijri_year: int, data: dict, *, current_month=None, current_day=None, error=None) -> dict:
@@ -732,6 +986,11 @@ def niyaz_invoice_email(miqaat_id: str, gregorian_date: str):
     record = niyaz.get(miqaat_id, gregorian_date)
     if not record:
         return "no Niyaz record for this date", 404
+    if not record.get("host_email"):
+        return redirect(url_for(
+            "niyaz_invoice", miqaat_id=miqaat_id, gregorian_date=gregorian_date,
+            mail_error="Add a host email under Finance before sending.",
+        ))
 
     miqaat_title = snap.to_dict().get("title", "")
     try:
@@ -874,29 +1133,121 @@ def calendar_view():
     )
 
 
+CSV_COLUMNS = [
+    ("date", "Gregorian Date"),
+    ("day", "Day"),
+    ("hijri_date", "Hijri Date"),
+    ("sunrise", "Sunrise"),
+    ("sunset", "Sunset"),
+    ("miqaat", "Miqaat"),
+    ("description", "Description"),
+    ("phase", "Phase"),
+    ("priority", "Priority"),
+    ("priority_name", "Priority Name"),
+    ("niyaz_host_name", "Niyaz Host Name"),
+    ("niyaz_host_its", "Niyaz Host ITS"),
+    ("niyaz_host_email", "Niyaz Host Email"),
+    ("niyaz_host_phone", "Niyaz Host Phone"),
+    ("niyaz_thals", "Niyaz Thals"),
+    ("niyaz_total_cost", "Niyaz Total Cost"),
+    ("niyaz_cost_per_thal", "Niyaz Cost per Thal"),
+]
+_DEFAULT_CSV_COLUMNS = [key for key, _ in CSV_COLUMNS]
+
+
+def _csv_row_value(key: str, entry: dict, hijri_str: str, sun_times: dict, m: dict, priority_names: dict, niyaz_record: dict | None):
+    if key == "date":
+        return entry["gregorian_date"]
+    if key == "day":
+        return entry["day_name"]
+    if key == "hijri_date":
+        return hijri_str
+    if key == "sunrise":
+        return sun_times.get("sunrise") or ""
+    if key == "sunset":
+        return sun_times.get("sunset") or ""
+    if key == "miqaat":
+        return m["title"]
+    if key == "description":
+        return m["description"] or ""
+    if key == "phase":
+        return m["phase"]
+    if key == "priority":
+        return m["priority_id"]
+    if key == "priority_name":
+        return priority_names.get(m["priority_id"], "")
+    if not niyaz_record:
+        return ""
+    if key == "niyaz_host_name":
+        return niyaz_record.get("host_name", "")
+    if key == "niyaz_host_its":
+        return niyaz_record.get("host_its", "")
+    if key == "niyaz_host_email":
+        return niyaz_record.get("host_email", "")
+    if key == "niyaz_host_phone":
+        return niyaz_record.get("host_phone", "")
+    if key == "niyaz_thals":
+        return niyaz_record.get("thals", "")
+    if key == "niyaz_total_cost":
+        return f"{niyaz.grand_total(niyaz_record.get('line_items') or [], niyaz_record.get('caterer_expenses') or []):.2f}"
+    if key == "niyaz_cost_per_thal":
+        value = niyaz.cost_per_thal(
+            niyaz_record.get("line_items") or [], niyaz_record.get("thals"), niyaz_record.get("caterer_expenses") or []
+        )
+        return f"{value:.2f}" if value is not None else ""
+    return ""
+
+
+@app.get("/settings/export")
+@auth.admin_required
+def export_csv_page():
+    saved = export_settings.get()
+    selected = saved.get("columns") or _DEFAULT_CSV_COLUMNS
+    return render_template(
+        "export.html",
+        columns=CSV_COLUMNS,
+        selected_columns=set(selected),
+        min_thals=saved.get("min_thals"),
+    )
+
+
+@app.post("/settings/export")
+@auth.admin_required
+def save_export_settings():
+    selected_columns = [key for key in request.form.getlist("columns") if key in dict(CSV_COLUMNS)] or _DEFAULT_CSV_COLUMNS
+    min_thals = request.form.get("min_thals", type=int)
+    export_settings.save(selected_columns, min_thals)
+    return redirect(url_for("settings.index"))
+
+
 @app.get("/download.csv")
-@auth.login_required
+@auth.admin_required
 def download_csv():
     hijri_year, priority, city = _resolve_year_view_args()
     entries = _year_payload(hijri_year, priority, city)
     priority_names = {pid: p["name"] for pid, p in db.all_priorities().items()}
+    niyaz_by_key = niyaz.all_records()
+
+    saved = export_settings.get()
+    selected_columns = [key for key in (saved.get("columns") or _DEFAULT_CSV_COLUMNS) if key in dict(CSV_COLUMNS)] or _DEFAULT_CSV_COLUMNS
+    min_thals = saved.get("min_thals")
+    column_labels = dict(CSV_COLUMNS)
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow([
-        "Gregorian Date", "Day", "Hijri Date", "Sunrise", "Sunset",
-        "Miqaat", "Description", "Phase", "Priority", "Priority Name",
-    ])
+    writer.writerow([column_labels[key] for key in selected_columns])
     for entry in entries:
         hijri = entry["hijri_date"]
         hijri_str = f"{hijri['day']} {hijri['month_name']} {hijri['year']}H"
         sun_times = entry.get("sun") or {}
         for m in entry["miqaats"]:
+            niyaz_record = niyaz_by_key.get(f"{m['id']}__{entry['gregorian_date']}") if m.get("id") else None
+            if min_thals is not None:
+                if not niyaz_record or (niyaz_record.get("thals") or 0) < min_thals:
+                    continue
             writer.writerow([
-                entry["gregorian_date"], entry["day_name"], hijri_str,
-                sun_times.get("sunrise") or "", sun_times.get("sunset") or "",
-                m["title"], m["description"] or "", m["phase"], m["priority_id"],
-                priority_names.get(m["priority_id"], ""),
+                _csv_row_value(key, entry, hijri_str, sun_times, m, priority_names, niyaz_record)
+                for key in selected_columns
             ])
 
     filename = f"miqat-list-{hijri_year}H.csv"

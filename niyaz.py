@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import secrets
 
+from google.cloud import firestore
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
@@ -50,28 +51,33 @@ def get(miqaat_id: str, gregorian_date: str) -> dict | None:
 
 
 def summary_index() -> dict[str, dict]:
-    """"{miqaat_id}__{gregorian_date}" -> {"host_name", "total_cost"} for every
-    saved Niyaz record - lets the table show host/cost and "Edit" vs "Add"
-    without a per-row Firestore read."""
+    """"{miqaat_id}__{gregorian_date}" -> {"host_name", "total_cost", "thals"}
+    for every saved Niyaz record - lets the table show host/cost/thals and
+    "Edit" vs "Add" without a per-row Firestore read."""
     index = {}
     for doc in db.client().collection(db.NIYAZ).stream():
         data = doc.to_dict()
         index[doc.id] = {
             "host_name": data.get("host_name", ""),
             "total_cost": grand_total(data.get("line_items") or [], data.get("caterer_expenses") or []),
+            "thals": data.get("thals"),
         }
     return index
 
 
+def all_records() -> dict[str, dict]:
+    """"{miqaat_id}__{gregorian_date}" -> full Niyaz record, for bulk exports
+    (CSV) that need every field rather than just the table's summary."""
+    return {doc.id: doc.to_dict() for doc in db.client().collection(db.NIYAZ).stream()}
+
+
 def validate(host_name: str, host_its: str, host_email: str, host_phone: str, thals: int | None, line_items: list[dict]) -> list[str]:
     errors = []
-    if not host_name:
-        errors.append("Host name is required.")
-    if not ITS_RE.match(host_its or ""):
+    if host_its and not ITS_RE.match(host_its):
         errors.append("Host ITS must be exactly 8 digits.")
-    if not EMAIL_RE.match(host_email or ""):
+    if host_email and not EMAIL_RE.match(host_email):
         errors.append("Enter a valid host email address.")
-    if not PHONE_RE.match(host_phone or ""):
+    if host_phone and not PHONE_RE.match(host_phone):
         errors.append("Enter a valid host phone number.")
     if thals is None or thals < 1:
         errors.append("Number of thals must be at least 1.")
@@ -115,6 +121,18 @@ def save_menu(miqaat_id: str, gregorian_date: str, menu_items: list[dict]) -> No
         "miqaat_id": miqaat_id,
         "gregorian_date": gregorian_date,
         "menu_items": menu_items,
+    }
+    db.client().collection(db.NIYAZ).document(_doc_id(miqaat_id, gregorian_date)).set(data, merge=True)
+
+
+def set_thals(miqaat_id: str, gregorian_date: str, thals: int | None) -> None:
+    """Merge-updates just the thals count for one occurrence, independent of
+    Finance/Menu - used by the hosted-miqaats bulk-edit table, which only
+    has a per-year thals field rather than full Niyaz details."""
+    data = {
+        "miqaat_id": miqaat_id,
+        "gregorian_date": gregorian_date,
+        "thals": thals if thals is not None else firestore.DELETE_FIELD,
     }
     db.client().collection(db.NIYAZ).document(_doc_id(miqaat_id, gregorian_date)).set(data, merge=True)
 
