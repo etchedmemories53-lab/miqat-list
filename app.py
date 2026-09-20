@@ -88,25 +88,31 @@ def _hijri_payload(hijri: HijriDate) -> dict:
     }
 
 
-_GENERIC_RECURRENCE_TYPES = ("weekly", "hijri_range")
+_RECURRENCE_PRIORITY = {"hijri": 0, "hijri_range": 1, "weekly": 2}
 
 
 def _merge_weekly_duplicates(entries: list[dict]) -> list[dict]:
-    """Fold a generic recurring entry - a weekly "Jumeraat Majalis", or a
-    date-range host miqaat like "Ashara Mubaraka" (1-10 Moharram) - into
-    whichever specific-date miqaat lands on the same day, instead of listing
-    both. A specific miqaat's own majalis that day already covers the
-    generic recurring one (the standing Thursday majalis, or that day's
-    Ashara majalis), so showing them as two separate rows overstates what's
-    actually happening that day.
+    """Fold whichever entries are least specific into the most specific one
+    present that day, instead of listing both - a jamaat only hosts one
+    Niyaz per day, so "Thursday Majalis" (weekly) coinciding with, say, a
+    Ramadaan daily-Niyaz range or a specific-date miqaat isn't a second
+    event, it's the same one. Ranking (most to least specific): a specific
+    Hijri date, then a date range, then weekly. Entries tied at the same
+    rank (e.g. two specific miqaats on the same day) are genuinely distinct
+    and stay separate.
     """
-    generic = [e for e in entries if e.get("recurrence_type") in _GENERIC_RECURRENCE_TYPES]
-    specific = [e for e in entries if e.get("recurrence_type") not in _GENERIC_RECURRENCE_TYPES]
-    if not generic or not specific:
+    if len(entries) <= 1:
         return entries
 
-    merged = [dict(e) for e in specific]
-    merged[0]["combined_with"] = ", ".join(g["title"] for g in generic)
+    priorities = [_RECURRENCE_PRIORITY.get(e.get("recurrence_type"), 0) for e in entries]
+    best = min(priorities)
+    winners = [e for e, p in zip(entries, priorities) if p == best]
+    losers = [e for e, p in zip(entries, priorities) if p != best]
+    if not losers:
+        return entries
+
+    merged = [dict(e) for e in winners]
+    merged[0]["combined_with"] = ", ".join(e["title"] for e in losers)
     return merged
 
 
