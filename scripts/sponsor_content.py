@@ -80,6 +80,52 @@ Business printing
 
 Not in the shop but available on request (via Request a Quote): trophies, metal key rings, bottles and tumblers, other custom items.
 """),
+            ("Typical pricing for custom and bulk orders", """\
+Typical prices from Etched Memories' recent custom orders (June-December 2026). These are guides, not quotes: the final price depends on the item, size, design and quantity, and the team confirms it with a proof before production. Always say "typically" or "around", and offer to have the team send an exact quote.
+
+Bigger quantities cost less per piece.
+
+Engraving (on our items or items you bring)
+- Single or few pieces: typically $10-25 each; large or detailed pieces $40-75.
+- 10-20 pieces: typically $8-14 each.
+- 20-100+ pieces (e.g. event favours, name plates): typically $1.50-10 each depending on size.
+- Name plates (bulk): around $5 each. Small metal/aluminium plates: $15-45 depending on size.
+- Engraved cutting boards: around $70. Custom engraved sign with installation: quoted per job (one past job ~$550).
+
+Plaques and awards
+- Wooden plaques: typically $18-30 each (7x9 around $20; teardrop "Alhamdolillah/Shukranillah" plaque around $27). Large/premium plaques up to ~$120.
+- Crystal/acrylic awards (4x6): around $35 each.
+
+Drinkware and mugs
+- 11oz printed mugs: $5-8 each for 15+ pieces; around $12 each for small quantities.
+- 15oz mugs: around $11 each (bulk).
+- 12oz drinkware: around $8 each for 100 pieces; 20oz tumblers around $15 each.
+- Shot glasses, koozies: around $1.50 each in bulk (100 / 30 pieces).
+
+Apparel
+- Printed t-shirts: around $12 each for 20+ shirts; $15-18 each for small quantities (S-XL). 2XL-3XL cost more: $15-30.
+- Polo shirts: $24-30 each (personalised).
+- Hats: $7-10 each in bulk (15-30 pieces); $14.99 single (shop price).
+- Bags with custom print: around $20 each.
+
+Printing
+- UV printing: around $5 per item in bulk.
+- Vinyl stickers: around $1.50 each (bulk). DTF transfers: around $3 each.
+- Yard signs: around $12 each (bulk).
+
+Extra charges that may apply
+- Setup charge for custom designs: usually $10-25 per order.
+- Design work (we create the artwork): around $30.
+- Delivery: around $10-17 locally. Pickup is also an option.
+- Sales tax may be added.
+
+Turnaround (from past orders)
+- Many simple orders are ready the same or next day.
+- About half of orders are ready within 4 days, and most within 10 days.
+- Large or complex jobs (big apparel runs, signs, awards) can take 2-4 weeks.
+- Rush orders have been accommodated - ask the team.
+For a firm date, the team confirms when you order.
+"""),
         ],
         "products": [
             ("Wooden Engraved Plaques", "$30.00", "2026/02/ChatGPT-Image-Feb-25-2026-04_10_25-PM-300x300.png", "wooden-engraved-plaques/", "Laser-engraved names, logos & messages"),
