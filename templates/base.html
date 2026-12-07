@@ -52,24 +52,30 @@
 
   {% if sponsors_list and not ep.startswith('admin.') %}
   <div class="sponsor-bar" aria-label="Sponsors">
-    <div class="sponsor-bar-inner">
-      {% for s in sponsors_list %}
-        <details class="sponsor-pill">
-          <summary>
-            {% if s.logo %}<span class="sp-logo"><img src="{{ url_for('static', filename=s.logo) }}" alt=""></span>{% endif %}
-            <span class="sp-text"><span class="sp-role">{{ s.role }}</span><span class="sp-name">{{ s.name }}</span></span>
-            <svg class="sp-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </summary>
-          <div class="sponsor-pop">
-            {% if s.tagline %}<div class="small muted">{{ s.tagline }}</div>{% endif %}
-            <div class="sponsor-actions">
-              {% if s.website_url %}<a class="btn secondary" href="{{ s.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
-              {% if s.chat_enabled %}<a class="btn" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Ask us anything</a>{% endif %}
-            </div>
-            {% include "_contact.html" %}
+    <div class="sponsor-bar-inner" data-sponsor-rotator>
+      <div class="sp-slides" aria-live="polite">
+        {% for s in sponsors_list %}
+          <div class="sp-slide {{ 'active' if loop.first }}" data-slide {{ 'aria-hidden=true' if not loop.first }}>
+            <a class="sp-main" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}">
+              {% if s.logo %}<span class="sp-logo"><img src="{{ url_for('static', filename=s.logo) }}" alt=""></span>{% endif %}
+              <span class="sp-text">
+                <span class="sp-role">{{ s.role }}</span>
+                <span class="sp-name">{{ s.name }}</span>
+                {% if s.tag_lines %}<span class="sp-tags">{% for t in s.tag_lines %}<span class="sp-tag {{ 'active' if loop.first }}" data-tag>{{ t }}</span>{% endfor %}</span>{% endif %}
+              </span>
+            </a>
+            <span class="sp-actions">
+              {% if s.website_url %}<a class="sp-btn ghost" href="{{ s.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
+              {% if s.chat_enabled %}<a class="sp-btn" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Ask{% if s.website_url %}<span class="sp-btn-long">&nbsp;us anything</span>{% endif %}</a>{% endif %}
+            </span>
           </div>
-        </details>
-      {% endfor %}
+        {% endfor %}
+      </div>
+      {% if sponsors_list|length > 1 %}
+        <div class="sp-dots" role="tablist" aria-label="Choose sponsor">
+          {% for s in sponsors_list %}<button type="button" class="sp-dot {{ 'active' if loop.first }}" data-dot="{{ loop.index0 }}" aria-label="Show {{ s.name }}"></button>{% endfor %}
+        </div>
+      {% endif %}
     </div>
   </div>
   {% endif %}
@@ -103,16 +109,50 @@
 
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <script>
+    // Sponsor bar: one sponsor at a time, rotating. Pauses on hover/focus and when
+    // the tab is hidden; no auto-rotation for people who prefer reduced motion.
     (function () {
-      var pills = document.querySelectorAll(".sponsor-pill");
-      pills.forEach(function (d) {
-        d.addEventListener("toggle", function () {
-          if (d.open) pills.forEach(function (o) { if (o !== d) o.open = false; });
+      var root = document.querySelector("[data-sponsor-rotator]");
+      if (!root) return;
+      var slides = root.querySelectorAll("[data-slide]"), dots = root.querySelectorAll("[data-dot]");
+      if (slides.length < 2) return;
+      var i = 0, line = 0, paused = false, timer = null, INTERVAL = 3500;
+      function showLine(n) {
+        line = n;
+        slides[i].querySelectorAll("[data-tag]").forEach(function (t, k) { t.classList.toggle("active", k === n); });
+      }
+      function tick() {
+        var lines = slides[i].querySelectorAll("[data-tag]").length;
+        if (line + 1 < lines) showLine(line + 1); else show(i + 1);
+      }
+      function show(n) {
+        i = (n + slides.length) % slides.length;
+        slides.forEach(function (s, k) {
+          s.classList.toggle("active", k === i);
+          if (k === i) s.removeAttribute("aria-hidden"); else s.setAttribute("aria-hidden", "true");
         });
+        dots.forEach(function (d, k) { d.classList.toggle("active", k === i); });
+        showLine(0);
+      }
+      function start() {
+        stop();
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        timer = setInterval(function () { if (!paused && !document.hidden) tick(); }, INTERVAL);
+      }
+      function stop() { if (timer) clearInterval(timer); timer = null; }
+      dots.forEach(function (d) { d.addEventListener("click", function () { show(+d.dataset.dot); start(); }); });
+      root.addEventListener("mouseenter", function () { paused = true; });
+      root.addEventListener("mouseleave", function () { paused = false; });
+      root.addEventListener("focusin", function () { paused = true; });
+      root.addEventListener("focusout", function () { paused = false; });
+      var x0 = null;  // swipe on phones
+      root.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      root.addEventListener("touchend", function (e) {
+        if (x0 === null) return;
+        var dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (Math.abs(dx) > 40) { show(i + (dx < 0 ? 1 : -1)); start(); }
       });
-      function closeAll() { pills.forEach(function (d) { d.open = false; }); }
-      document.addEventListener("click", function (e) { if (!e.target.closest(".sponsor-pill")) closeAll(); });
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+      start();
     })();
   </script>
   {% block scripts %}{% endblock %}

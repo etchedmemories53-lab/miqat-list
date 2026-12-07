@@ -74,7 +74,7 @@ def test_public_pages_need_no_login(client, path):
 def test_home_shows_sponsors_and_no_chicago(client):
     html = client.get("/").get_data(as_text=True)
     assert "Powered by" in html and "Etched Memories" in html and "Colorful Smiles" in html
-    assert "Ask us anything" in html and "Calendar" in html
+    assert "/sponsors/etched-memories#chat" in html and "Calendar" in html
     for word in ("Chicago", "Niyaz", "Caterer", "Thals", "Willowbrook"):
         assert word.lower() not in html.lower()
 
@@ -258,7 +258,7 @@ def test_contact_buttons_show_when_filled(client):
         html = client.get("/sponsors/colorful-smiles").get_data(as_text=True)
         assert "mailto:hello@example.com?subject=" in html
         assert "https://wa.me/16305550100?text=" in html
-        assert "wa.me/16305550100" in client.get("/").get_data(as_text=True)  # top-bar popover too
+        assert "/sponsors/colorful-smiles#chat" in client.get("/").get_data(as_text=True)  # rotating bar links to the chat
     finally:
         sponsors.update("colorful-smiles", {"email": "", "whatsapp": ""})
 
@@ -360,3 +360,19 @@ def test_feedback_note_in_footer(client):
     for path in ("/", "/calendar", "/ask", "/sponsors/colorful-smiles"):
         html = client.get(path).get_data(as_text=True)
         assert "mailto:etched.memories53@gmail.com" in html and "www.etchedmemories.net" in html, path
+
+
+def test_sponsor_bar_rotates_one_at_a_time(client):
+    html = client.get("/").get_data(as_text=True)
+    assert html.count('<div class="sp-slide ') == 2 and html.count('class="sp-slide active"') == 1
+    assert html.count('<button type="button" class="sp-dot') == 2 and "data-sponsor-rotator" in html
+    assert "Shitabi gifts" in html and "Bridal henna" in html  # one-line offer per sponsor
+
+
+def test_tagline_lines_cycle_in_bar_and_join_elsewhere(client):
+    assert sponsors.tag_lines(" A · B | C ||  ") == ["A · B", "C"]
+    html = client.get("/").get_data(as_text=True)
+    assert html.count('class="sp-tag') >= 4  # 2 lines per sponsor
+    assert "Engraving · Sublimation · UV Printing · Embroidery" in html
+    page = client.get("/sponsors/etched-memories").get_data(as_text=True)
+    assert "Majalis decoration · Engraving" in page and " | " not in page.split("<main>")[1].split("</main>")[0]

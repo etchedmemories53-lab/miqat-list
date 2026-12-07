@@ -25,6 +25,7 @@ CONTENT = {
         "details": {
             "email": "etched.memories53@gmail.com",
             "phone": "+1 630-642-0786",
+            "tagline": "Ramadan Silats · Shitabi gifts · Majalis decoration | Engraving · Sublimation · UV Printing · Embroidery",
         },
         "knowledge": [
             ("About Etched Memories", """\
@@ -37,6 +38,7 @@ Instagram: https://www.instagram.com/etchedmemories53/  Facebook: https://www.fa
 Google rating: "Excellent", based on 17 Google reviews.
 
 What we do: custom apparel (t-shirts, hats, embroidery), promotional products, personalised gifts, business printing (postcards, envelopes, stickers, product labels), awards and plaques, and laser engraving (drinkware, wallets, plaques).
+Community and occasion orders: Ramadan Silats, Shitabi gifts, and Majalis decoration - personalised and made to order for the occasion. Prices depend on the items and quantity: offer to have the team send options and a quote.
 We handle everything from a single custom gift to bulk corporate orders, with the same care. Good fits: personalised gifts, wedding and event favours, corporate gifts, team/branded apparel, awards and recognition.
 
 How ordering works:
@@ -147,6 +149,7 @@ CONTENT["colorful-smiles"] = {
     "details": {
         "email": "colorful.smiles53@gmail.com",
         "website_url": "https://www.colorfulsmiles.org",
+        "tagline": "Bridal henna · Paint parties · Henna workshops | Face painting · Balloon twisting · Glitter tattoos",
     },
     "knowledge": [
         ("About Colorful Smiles", """\
@@ -156,10 +159,11 @@ Booking: fill in the booking form on the website's contact page (https://www.col
 
 Services
 - Face painting - the most booked service; for birthday parties, school and community events, festivals and corporate family days.
-- Henna tattoos - party henna for kids and adults, Eid/Mehendi gatherings; also henna with glitter, and bridal henna on request.
+- Bridal henna - detailed bridal and Mehendi designs for the bride (and family); priced per booking - offer a quote.
+- Henna tattoos - party henna for kids and adults, Eid/Mehendi gatherings; also henna with glitter.
 - Glitter tattoos - quick, sparkly, popular at busy events.
 - Balloon twisting - balloon animals and shapes; often paired with face painting.
-- Art & craft parties / paint parties - guided creative activity for a group of kids.
+- Paint parties and art & craft parties - a guided painting/craft activity for a group (kids' birthdays, classes, ladies' gatherings).
 - Henna workshops - a group learns to apply henna.
 - Drawing lessons (group or private), sand art and spin art - on request.
 Services can be combined at one event, and more artists can be added for big crowds.
@@ -198,11 +202,12 @@ No sales tax has been charged on past bookings.
         {"name": "Henna Tattoos", "price": "from ~$120/hr", "image_url": "/static/sponsors/products/colorful-smiles/henna.jpg",
          "url": CS, "note": "Parties, Eid & Mehendi gatherings"},
         {"name": "Glitter Henna", "price": "from ~$120/hr", "image_url": "/static/sponsors/products/colorful-smiles/bridal-henna.jpg",
-         "url": CS, "note": "Henna with a sparkle · bridal on request"},
+         "url": CS, "note": "Henna with a sparkle"},
+        {"name": "Bridal Henna", "price": "Ask for a quote", "icon": "🌸", "url": CS, "note": "Detailed bridal & Mehendi designs"},
         {"name": "Face Painting", "price": "from ~$120/hr", "icon": "🎨", "url": CS, "note": "Our most booked service · skin-safe paints"},
         {"name": "Balloon Twisting", "price": "from ~$120/hr", "icon": "🎈", "url": CS, "note": "Great with face painting"},
         {"name": "Glitter Tattoos", "price": "from ~$120/hr", "icon": "✨", "url": CS, "note": "Quick & sparkly for busy events"},
-        {"name": "Art & Craft Parties", "price": "~$260 / 2 hrs", "icon": "🖌️", "url": CS, "note": "Guided activity, ~15 kids"},
+        {"name": "Paint & Art Parties", "price": "~$260 / 2 hrs", "icon": "🖌️", "url": CS, "note": "Guided painting party, ~15 guests"},
         {"name": "Henna Workshop", "price": "~$260 / 1.5 hrs", "icon": "🌿", "url": CS, "note": "A group learns to apply henna"},
         {"name": "Big events", "price": "Ask for a quote", "icon": "🎪", "url": CS, "note": "Extra artists for fairs & festivals"},
     ],

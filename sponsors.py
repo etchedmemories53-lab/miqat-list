@@ -70,13 +70,19 @@ def get(sponsor_id: str, include_inactive: bool = False) -> Optional[dict]:
     return next((s for s in all_sponsors(include_inactive) if s["id"] == sponsor_id), None)
 
 
+def tag_lines(tagline: str | None) -> list[str]:
+    """Admin writes several short offer lines separated by '|'; the sponsor bar cycles them."""
+    return [x.strip() for x in (tagline or "").split("|") if x.strip()]
+
+
 def public_view(s: dict) -> dict:
     """What the web page / mobile app gets - never the knowledge itself."""
     return {
         "id": s["id"],
         "name": s.get("name"),
         "role": s.get("role"),
-        "tagline": s.get("tagline"),
+        "tagline": " · ".join(tag_lines(s.get("tagline"))) or None,
+        "tag_lines": tag_lines(s.get("tagline")),
         "description": s.get("description"),
         "website_url": s.get("website_url"),
         "logo": s.get("logo"),

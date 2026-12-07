@@ -415,7 +415,7 @@ def _sponsor_system(s: dict, knowledge: str) -> str:
     refusal = (f"Sorry, I can only help with questions about {s['name']}. "
                f"For miqat dates, use 'Ask about Miqat' in the menu. Is there something about {s['name']} I can help with?")
     lead_prompt = s.get("lead_prompt") or "Would you like someone from our team to get in touch? Just share your name and a phone number or email."
-    return f"""You are the friendly assistant for {s['name']} ({s.get('tagline') or ''}), shown inside the MumineenMiqats app where {s['name']} is a sponsor.
+    return f"""You are the friendly assistant for {s['name']} ({' · '.join(sponsors.tag_lines(s.get('tagline')))}), shown inside the MumineenMiqats app where {s['name']} is a sponsor.
 
 {_guardrail(scope, refusal)}
 

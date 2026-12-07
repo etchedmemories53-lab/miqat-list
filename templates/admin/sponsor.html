@@ -118,7 +118,8 @@
       </label>
       <label>Order <input type="number" name="order" value="{{ s.get('order', 0) }}"></label>
     </div>
-    <label>Tagline <input type="text" name="tagline" value="{{ s.tagline or '' }}"></label>
+    <label>Tagline <input type="text" name="tagline" value="{{ s.tagline or '' }}">
+      <span class="muted small">Short offer lines for the sponsor bar, separated by | - they take turns (e.g. Ramadan Silats · Shitabi gifts | Engraving · Embroidery)</span></label>
     <label>Description <textarea name="description" style="min-height:5rem">{{ s.description or '' }}</textarea></label>
     <div class="row">
       <label>Website <input type="url" name="website_url" value="{{ s.website_url or '' }}"></label>

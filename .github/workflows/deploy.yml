@@ -70,7 +70,7 @@ jobs:
           flags: >-
             --allow-unauthenticated
             --service-account=${{ env.RUNTIME_SERVICE_ACCOUNT }}
-            --cpu=1 --memory=512Mi --min-instances=0 --max-instances=5 --timeout=120
+            --cpu=1 --memory=512Mi --min-instances=1 --max-instances=5 --timeout=120
           env_vars: |
             GOOGLE_CLOUD_PROJECT=${{ env.PROJECT_ID }}
             FIRESTORE_DATABASE=${{ env.FIRESTORE_DATABASE }}
