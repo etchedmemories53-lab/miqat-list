@@ -279,3 +279,15 @@ def test_showcase_products_admin_page_and_chat_knowledge(client):
         for p in sponsors._products(sid):
             sponsors.delete_product(sid, p["id"])
     assert "Sample products" not in client.get(f"/sponsors/{sid}").get_data(as_text=True)
+
+
+def test_calendar_month_grid_and_week_view(client):
+    html = client.get("/calendar?y=2025&m=3").get_data(as_text=True)
+    assert html.count('data-day="2025-03-') == 31 and html.count('data-panel="2025-03-') == 31
+    assert 'class="seg"' in html and ">Week<" in html
+    week = client.get("/calendar?view=week&d=2025-03-05").get_data(as_text=True)  # a Wednesday
+    assert week.count('class="week-day') == 7
+    assert "Mar 2 – 8, 2025" in week  # Sunday..Saturday
+    cross = client.get("/calendar?view=week&d=2025-03-31&priority=1").get_data(as_text=True)
+    assert "Mar 30 – Apr 5, 2025" in cross
+    assert client.get("/calendar?view=week&d=garbage").status_code == 200

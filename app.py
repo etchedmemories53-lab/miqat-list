@@ -202,32 +202,55 @@ def index():
 
 @app.get("/calendar")
 def calendar_view():
+    """Month grid (default) or week list. Month: ?y=&m=  Week: ?view=week&d=YYYY-MM-DD.
+    Both take ?priority= and the remembered city."""
     today = date.today()
-    year = request.args.get("y", type=int) or today.year
-    month = max(1, min(12, request.args.get("m", type=int) or today.month))
     priority = _parse_priority(request.args.get("priority"))
     city = _city()
+    view = "week" if request.args.get("view") == "week" else "month"
+    common = dict(view=view, priority=priority, priority_names=miqaats.priority_names(), city=city,
+                  today_iso=today.isoformat(), weekday_headers=["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
 
+    if view == "week":
+        try:
+            anchor = date.fromisoformat(request.args.get("d", "")) if request.args.get("d") else today
+        except ValueError:
+            anchor = today
+        start = anchor - timedelta(days=(anchor.weekday() + 1) % 7)  # Sunday
+        days = [_day_payload(start + timedelta(days=i), priority, city) for i in range(7)]
+        end = start + timedelta(days=6)
+        h1, h2 = HijriDate.from_gregorian(start), HijriDate.from_gregorian(end)
+        title = (f"{start.strftime('%b')} {start.day} – {end.day}, {end.year}" if start.month == end.month
+                 else f"{start.strftime('%b')} {start.day} – {end.strftime('%b')} {end.day}, {end.year}")
+        resp = make_response(render_template(
+            "calendar.html", **common, days=days, title=title, hijri_span=_hijri_span(h1, h2),
+            year=anchor.year, month=anchor.month, anchor_iso=anchor.isoformat(),
+            prev_d=(start - timedelta(days=7)).isoformat(), next_d=(start + timedelta(days=7)).isoformat(),
+        ))
+        return _remember_city(resp)
+
+    year = request.args.get("y", type=int) or today.year
+    month = max(1, min(12, request.args.get("m", type=int) or today.month))
     days = {d["gregorian_date"]: d for d in _month_payload(year, month, priority, city)}
-    weeks = []
-    for week in pycal.Calendar(firstweekday=6).monthdatescalendar(year, month):
-        weeks.append([days.get(d.isoformat()) if d.month == month else None for d in week])
-
+    weeks = [[days.get(d.isoformat()) if d.month == month else None for d in week]
+             for week in pycal.Calendar(firstweekday=6).monthdatescalendar(year, month)]
     first, last = date(year, month, 1), date(year, month, pycal.monthrange(year, month)[1])
-    h1, h2 = HijriDate.from_gregorian(first), HijriDate.from_gregorian(last)
-    hijri_span = (f"{h1.month_name_short} {h1.year}H" if (h1.month, h1.year) == (h2.month, h2.year)
-                  else f"{h1.month_name_short}{' ' + str(h1.year) + 'H' if h1.year != h2.year else ''} – {h2.month_name_short} {h2.year}H")
-    prev_m = (year - 1, 12) if month == 1 else (year, month - 1)
-    next_m = (year + 1, 1) if month == 12 else (year, month + 1)
-
+    # the day selected under the grid: today if it's in this month, else the first day with a miqaat
+    selected = today.isoformat() if (today.year, today.month) == (year, month) else         next((iso for iso, d in days.items() if d["miqaats"]), first.isoformat())
     resp = make_response(render_template(
-        "calendar.html",
-        year=year, month=month, month_name=first.strftime("%B"), hijri_span=hijri_span,
-        prev_m=prev_m, next_m=next_m, weeks=weeks, priority=priority,
-        priority_names=miqaats.priority_names(), city=city, today_iso=today.isoformat(),
-        weekday_headers=["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        "calendar.html", **common, weeks=weeks, days=list(days.values()), selected=selected,
+        title=f"{first.strftime('%B')} {year}", hijri_span=_hijri_span(HijriDate.from_gregorian(first), HijriDate.from_gregorian(last)),
+        year=year, month=month, anchor_iso=selected,
+        prev_m=(year - 1, 12) if month == 1 else (year, month - 1),
+        next_m=(year + 1, 1) if month == 12 else (year, month + 1),
     ))
     return _remember_city(resp)
+
+
+def _hijri_span(h1: HijriDate, h2: HijriDate) -> str:
+    if (h1.month, h1.year) == (h2.month, h2.year):
+        return f"{h1.month_name_short} {h1.year}H"
+    return f"{h1.month_name_short}{' ' + str(h1.year) + 'H' if h1.year != h2.year else ''} – {h2.month_name_short} {h2.year}H"
 
 
 @app.get("/ask")
