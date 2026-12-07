@@ -249,3 +249,15 @@ def test_cache_loads_on_fresh_container_clock(monkeypatch):
     miqaats.invalidate()
     sponsors.invalidate()
     assert miqaats.all_rows() and sponsors.all_sponsors()
+
+
+def test_contact_buttons_show_when_filled(client):
+    assert "Contact us" not in client.get("/sponsors/colorful-smiles").get_data(as_text=True)
+    sponsors.update("colorful-smiles", {"email": "hello@example.com", "whatsapp": "+1 (630) 555-0100"})
+    try:
+        html = client.get("/sponsors/colorful-smiles").get_data(as_text=True)
+        assert "mailto:hello@example.com?subject=" in html
+        assert "https://wa.me/16305550100?text=" in html
+        assert "wa.me/16305550100" in client.get("/").get_data(as_text=True)  # top-bar popover too
+    finally:
+        sponsors.update("colorful-smiles", {"email": "", "whatsapp": ""})

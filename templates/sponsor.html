@@ -13,8 +13,8 @@
       <div class="sponsor-actions">
         {% if sponsor.website_url %}<a class="btn" href="{{ sponsor.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
         <button type="button" class="btn secondary" data-open-lead>Contact me</button>
-        {% if sponsor.whatsapp %}<a class="btn ghost" href="https://wa.me/{{ sponsor.whatsapp|replace('+','')|replace(' ','')|replace('-','') }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
       </div>
+      {% with s = sponsor %}{% include "_contact.html" %}{% endwith %}
     </div>
   </section>
 

@@ -272,6 +272,13 @@ details.previous > summary { cursor: pointer; color: var(--muted); padding: var(
   .sponsor-pop { left: auto; right: 0; width: 22rem; }
 }
 .sponsor-actions { display: flex; gap: var(--sp-sm); flex-wrap: wrap; margin-top: var(--sp-sm); }
+.sponsor-contact { display: flex; gap: var(--sp-sm); flex-wrap: wrap; align-items: center; margin-top: var(--sp-sm);
+  padding-top: var(--sp-sm); border-top: 1px solid var(--border); }
+.sp-contact-label { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); margin-right: 2px; }
+.btn.contact { display: inline-flex; align-items: center; gap: 6px; }
+.btn.contact.email { background: var(--surface, #fff); color: var(--fg); border-color: var(--border); }
+.btn.contact.whatsapp { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
+.btn.contact.whatsapp:hover { background: #18773f; }
 
 .sponsor-hero { display: flex; gap: var(--sp-lg); align-items: center; flex-wrap: wrap; }
 .sponsor-hero img { width: 120px; height: 120px; object-fit: contain; background: #fff; border-radius: var(--r-lg); padding: 8px; border: 1px solid var(--border); }

@@ -47,6 +47,25 @@ auth.init_app(app)
 app.register_blueprint(admin_views.bp)
 
 
+@app.template_filter("wa_link")
+def wa_link(number: str | None, sponsor_name: str = "") -> str:
+    """WhatsApp click-to-chat link: wa.me wants digits only (country code, no +)."""
+    digits = "".join(ch for ch in str(number or "") if ch.isdigit())
+    if not digits:
+        return ""
+    from urllib.parse import quote
+    text = f"Salaam {sponsor_name}, I found you on {APP_NAME}." if sponsor_name else ""
+    return f"https://wa.me/{digits}" + (f"?text={quote(text)}" if text else "")
+
+
+@app.template_filter("mailto_link")
+def mailto_link(email: str | None, sponsor_name: str = "") -> str:
+    if not email:
+        return ""
+    from urllib.parse import quote
+    return f"mailto:{email}?subject={quote(f'Enquiry via {APP_NAME}')}"
+
+
 @app.context_processor
 def inject_globals():
     return {
