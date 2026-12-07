@@ -4,21 +4,24 @@ services:
     command: >
       gcloud emulators firestore start
       --host-port=0.0.0.0:8080
-      --project=miqat-list-local
+      --project=mumineen-miqats-local
     ports:
-      - "8090:8080"   # host access for debugging only; the app talks to it over the compose network
+      - "8091:8080"   # host access for debugging only; the app talks to it over the compose network
 
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "8081:8080"   # 8081 so it can run beside the Chicago miqat-list on 8080
     environment:
       FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
-      GOOGLE_CLOUD_PROJECT: miqat-list-local
-      SECRET_KEY: ${SECRET_KEY}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_CLOUD_PROJECT: mumineen-miqats-local
+      SECRET_KEY: ${SECRET_KEY:-local-dev-secret}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      DEV_LOGIN_EMAIL: ${DEV_LOGIN_EMAIL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
     depends_on:
       - firestore-emulator
 
@@ -28,7 +31,20 @@ services:
     command: python scripts/seed_firestore.py
     environment:
       FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
-      GOOGLE_CLOUD_PROJECT: miqat-list-local
+      GOOGLE_CLOUD_PROJECT: mumineen-miqats-local
+    depends_on:
+      - firestore-emulator
+    profiles: ["tools"]
+
+  # One-off: docker compose run --rm test
+  test:
+    build: .
+    command: sh -c "pip install -q pytest && python -m pytest -q tests"
+    environment:
+      FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
+      GOOGLE_CLOUD_PROJECT: mumineen-miqats-test
+      SECRET_KEY: test
+      AI_USAGE_DISABLED: "1"
     depends_on:
       - firestore-emulator
     profiles: ["tools"]

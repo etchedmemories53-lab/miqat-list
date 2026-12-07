@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>Admin</h1>
+  {% include "admin/_nav.html" %}
+
+  <div class="grid-2">
+    <section class="card">
+      <p class="card-title">Leads</p>
+      <div class="today-hijri">{{ new_leads }}</div>
+      <div class="muted">new, not yet contacted</div>
+      <p><a class="btn" href="{{ url_for('admin.leads', status='new') }}">View new leads</a></p>
+    </section>
+    <section class="card">
+      <p class="card-title">Assistant</p>
+      {% if ai_enabled %}
+        <div><b>On</b> · model <code>{{ model }}</code></div>
+      {% else %}
+        <div class="flash error">Off. Set GEMINI_API_KEY (this app's own key) to switch on both chats.</div>
+      {% endif %}
+      <div class="muted small">{{ miqaat_count }} miqaats loaded</div>
+      <p><a class="btn ghost" href="{{ url_for('admin.usage') }}">AI usage</a></p>
+    </section>
+  </div>
+
+  <h2>Sponsors</h2>
+  {% for s in sponsors %}
+    <section class="card sponsor-card">
+      {% if s.logo %}<img src="{{ url_for('static', filename=s.logo) }}" alt="">{% endif %}
+      <div style="flex:1">
+        <div class="role">{{ s.role }}{% if not s.get('active', True) %} · hidden{% endif %}</div>
+        <div class="name">{{ s.name }}</div>
+        <div class="muted small">{{ s.knowledge_count }} knowledge item(s) · {{ '{:,}'.format(s.knowledge_chars) }} characters
+          {% if not s.get('chat_enabled', True) %} · chat off{% endif %}</div>
+        <div class="sponsor-actions">
+          <a class="btn" href="{{ url_for('admin.sponsor', sponsor_id=s.id) }}">Edit &amp; load knowledge</a>
+          <a class="btn ghost" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Test chat</a>
+          <a class="btn ghost" href="{{ url_for('admin.leads', sponsor=s.id) }}">Leads</a>
+        </div>
+      </div>
+    </section>
+  {% endfor %}
+{% endblock %}

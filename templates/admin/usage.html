@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}AI usage — Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>AI usage</h1>
+  {% include "admin/_nav.html" %}
+  <p class="muted small">Gemini calls made by {{ app_name }} with its own key, last {{ summary.days }} days ({{ summary.calls }} calls, model <code>{{ model }}</code>). One chat message can be several calls when the assistant looks things up. Your actual bill is in Google Cloud Billing.</p>
+  <div class="filters">
+    {% for d in [7, 30, 90] %}<a class="chip {{ 'active' if summary.days == d }}" href="?days={{ d }}">{{ d }} days</a>{% endfor %}
+  </div>
+
+  {% macro table(rows, label) %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>{{ label }}</th><th>Calls</th><th>Errors</th><th>Input tokens</th><th>Output</th><th>Thinking</th><th>Total</th></tr></thead>
+        <tbody>
+          {% for key, b in rows %}
+            <tr><td>{{ key }}</td><td>{{ b.calls }}</td><td>{{ b.errors }}</td><td>{{ '{:,}'.format(b.input_tokens) }}</td>
+                <td>{{ '{:,}'.format(b.output_tokens) }}</td><td>{{ '{:,}'.format(b.thinking_tokens) }}</td><td>{{ '{:,}'.format(b.total_tokens) }}</td></tr>
+          {% else %}
+            <tr><td colspan="7" class="muted">No calls yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endmacro %}
+
+  <h2>By feature</h2>
+  {{ table(summary.by_feature, 'Feature') }}
+  <h2>By day</h2>
+  {{ table(summary.by_day, 'Day') }}
+{% endblock %}

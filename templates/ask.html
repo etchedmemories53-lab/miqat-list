@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Ask about Miqat — {{ app_name }}{% endblock %}
+
+{% block content %}
+  <h1>Ask me anything about Miqat</h1>
+  <p class="muted small">When was a miqaat, what's coming up, or what Hijri date is it on a given day? Answers come from the {{ app_name }} calendar.</p>
+
+  {% if not chat_enabled %}<p class="flash error">The assistant isn't switched on yet. Please check back soon.</p>{% endif %}
+  <div class="chat" data-chat data-endpoint="{{ url_for('api_ask') }}" data-city-id="{{ city.id if city else '' }}" data-store="ask">
+    <div class="chat-log" data-log>
+      <div class="msg assistant">Salaam! Ask me about any miqaat or urus. For example: “When is Lailat al-Qadr this year?”</div>
+    </div>
+    <div class="suggestions" data-suggestions>
+      <button type="button">When is the next Miqat?</button>
+      <button type="button">When was Urs Syedna Taher Saifuddin in 1440H?</button>
+      <button type="button">When is Lailat al-Qadr this year?</button>
+      <button type="button">Which miqaats are in Rajab this year?</button>
+      <button type="button">What is today's Hijri date?</button>
+    </div>
+    <form class="chat-form" data-form>
+      <textarea name="q" placeholder="Type your question…" rows="1" maxlength="1500" required aria-label="Your question"></textarea>
+      <button class="btn" type="submit">Send</button>
+    </form>
+    <p class="muted small"><a href="#" data-reset>Start a new conversation</a></p>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='chat.js') }}"></script>
+{% endblock %}

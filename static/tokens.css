@@ -1,0 +1,43 @@
+/* Design tokens - mirrors design/tokens.json (the source the mobile apps use).
+   Change a value in both places. */
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-alt: #f3f0ea;
+  --fg: #1a1a1a;
+  --muted: #6b6b6b;
+  --border: #e0ddd6;
+  --accent: #b5651d;
+  --accent-fg: #ffffff;
+  --accent-soft: #f6eadf;
+  --p1: #b5651d;
+  --p2: #4f7a5a;
+  --p3: #8a8378;
+  --today: #fff6e8;
+  --danger: #b3261e;
+  --success: #2e7d4f;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 1rem; --fs-lg: 1.125rem; --fs-xl: 1.375rem; --fs-xxl: 1.75rem;
+  --sp-xs: 4px; --sp-sm: 8px; --sp-md: 12px; --sp-lg: 16px; --sp-xl: 24px; --sp-xxl: 32px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);
+  --max-width: 900px;
+  --nav-h: 56px;
+  --tabbar-h: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16140f; --surface: #1f1c16; --surface-alt: #2a261f; --fg: #ece8df; --muted: #9a9488;
+    --border: #33302a; --accent: #e0973f; --accent-fg: #16140f; --accent-soft: #3a2a18;
+    --p1: #e0973f; --p2: #8fbf99; --p3: #a39c90; --today: #2b2214; --danger: #f2766b; --success: #7cc79a;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #16140f; --surface: #1f1c16; --surface-alt: #2a261f; --fg: #ece8df; --muted: #9a9488;
+  --border: #33302a; --accent: #e0973f; --accent-fg: #16140f; --accent-soft: #3a2a18;
+  --p1: #e0973f; --p2: #8fbf99; --p3: #a39c90; --today: #2b2214; --danger: #f2766b; --success: #7cc79a;
+}

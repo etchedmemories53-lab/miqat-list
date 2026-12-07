@@ -1,17 +1,20 @@
-"""One-off, idempotent import: data/miqaats.json -> Firestore.
+"""Idempotent seed: miqaats, priorities and the two sponsors -> Firestore.
 
-Run against the local emulator (docker-compose sets FIRESTORE_EMULATOR_HOST)
-or, with real GCP credentials, against a deployed project. Deterministic
-document ids make re-running safe - it overwrites the same documents rather
-than duplicating them.
+Run against the local emulator (docker compose run --rm seed) or, with real
+GCP credentials, against the MumineenMiqats project. Deterministic document
+ids make re-running safe: miqaats/priorities are overwritten in place.
 
-Usage: python scripts/seed_firestore.py
+Sponsors are only CREATED if missing - re-running never overwrites details or
+knowledge an admin has since edited. Pass --reset-sponsors to force it.
+
+Usage: python scripts/seed_firestore.py [--reset-sponsors]
 """
 
 from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -24,16 +27,63 @@ PRIORITY_NAMES = {
     "1": "Miqat",
     "2": "Priority 2",
     "3": "Priority 3",
-    "4": "ASChicago Hosted",
 }
 
 BATCH_LIMIT = 400  # Firestore caps a batch at 500 writes
 
+SPONSORS = {
+    "etched-memories": {
+        "name": "Etched Memories",
+        "role": "Powered by",
+        "order": 1,
+        "tagline": "Personalised gifts: laser engraving, sublimation, UV printing & embroidery",
+        "description": "Custom engraved and printed keepsakes, gifts and event favours - made to order.",
+        "website_url": "https://etchedmemories.net",
+        "logo": "sponsors/etched-memories.png",
+        "email": "", "phone": "", "whatsapp": "",
+        "greeting": "Salaam! I'm the Etched Memories assistant. Ask me about personalised gifts, engraving, printing or embroidery.",
+        "lead_prompt": "Would you like the Etched Memories team to get in touch about this? Just share your name and a phone number or email.",
+        "active": True,
+        "chat_enabled": True,
+        "knowledge": [{
+            "title": "Starter notes (replace with real details)",
+            "text": "Etched Memories makes personalised products to order.\n"
+                    "Processes: laser engraving, sublimation printing, UV printing and embroidery.\n"
+                    "Website: https://etchedmemories.net\n"
+                    "Prices, turnaround times and delivery details: not loaded yet - offer to have the team get in touch.",
+        }],
+    },
+    "colorful-smiles": {
+        "name": "Colorful Smiles",
+        "role": "Sponsored by",
+        "order": 2,
+        "tagline": "Face painting, balloon twisting, henna & art parties",
+        "description": "Fun for kids' parties and community events.",
+        "website_url": "https://www.colorfulsmiles.org",
+        "logo": "sponsors/colorful-smiles.png",
+        "email": "", "phone": "", "whatsapp": "",
+        "greeting": "Salaam! I'm the Colorful Smiles assistant. Ask me about face painting, balloons, henna, or booking us for your event.",
+        "lead_prompt": "Would you like Colorful Smiles to get in touch about your event? Just share your name and a phone number or email.",
+        "active": True,
+        "chat_enabled": True,
+        "knowledge": [{
+            "title": "Starter notes (replace with real details)",
+            "text": "Colorful Smiles provides entertainment for parties and events.\n"
+                    "Services: face painting, balloon twisting, henna tattoos, glitter tattoos, art & craft parties, "
+                    "drawing lessons (group or private), sand art and spin art.\n"
+                    "Website: https://www.colorfulsmiles.org\n"
+                    "Prices, availability and service areas: not loaded yet - offer to have the team get in touch.",
+        }],
+    },
+}
+
 
 def seed_priorities() -> None:
     for priority_id, name in PRIORITY_NAMES.items():
-        db.client().collection(db.PRIORITIES).document(priority_id).set({"name": name})
-    print(f"Seeded {len(PRIORITY_NAMES)} priorities.")
+        ref = db.client().collection(db.PRIORITIES).document(priority_id)
+        if not ref.get().exists:  # keep names an admin renamed
+            ref.set({"name": name})
+    print(f"Ensured {len(PRIORITY_NAMES)} priorities.")
 
 
 def seed_miqaats() -> None:
@@ -41,19 +91,14 @@ def seed_miqaats() -> None:
         raw = json.load(f)
 
     batch = db.client().batch()
-    pending = 0
-    total = 0
+    pending = total = 0
     for day_entry in raw:
         month, date_ = day_entry["month"], day_entry["date"]
         for i, m in enumerate(day_entry["miqaats"]):
             priority_id = str(m["priority"])
             if priority_id not in PRIORITY_NAMES:
-                raise db.ForeignKeyError(
-                    f"miqaats.json has priority {priority_id!r} at month={month} "
-                    f"date={date_}, which isn't one of {sorted(PRIORITY_NAMES)}"
-                )
-            doc_id = f"{month:02d}-{date_:02d}-{i}"
-            ref = db.client().collection(db.MIQAATS).document(doc_id)
+                raise db.ForeignKeyError(f"priority {priority_id!r} at month={month} date={date_}")
+            ref = db.client().collection(db.MIQAATS).document(f"{month:02d}-{date_:02d}-{i}")
             batch.set(ref, {
                 "hijri_month": month,
                 "hijri_day": date_,
@@ -74,6 +119,26 @@ def seed_miqaats() -> None:
     print(f"Seeded {total} miqaat documents.")
 
 
+def seed_sponsors(reset: bool) -> None:
+    now = datetime.now(timezone.utc)
+    for sid, data in SPONSORS.items():
+        ref = db.client().collection(db.SPONSORS).document(sid)
+        if ref.get().exists and not reset:
+            print(f"Sponsor {sid} exists - left as is.")
+            continue
+        fields = {k: v for k, v in data.items() if k != "knowledge"}
+        ref.set(fields)
+        kcol = ref.collection(db.KNOWLEDGE)
+        if reset:
+            for doc in kcol.stream():
+                doc.reference.delete()
+        for k in data["knowledge"]:
+            kcol.add({"title": k["title"], "kind": "text", "filename": None, "text": k["text"],
+                      "chars": len(k["text"]), "created_at": now, "created_by": "seed"})
+        print(f"Seeded sponsor {sid}.")
+
+
 if __name__ == "__main__":
     seed_priorities()
     seed_miqaats()
+    seed_sponsors(reset="--reset-sponsors" in sys.argv)

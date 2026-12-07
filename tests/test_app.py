@@ -1,0 +1,208 @@
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+
+import ai
+import miqaats
+import sponsors
+from hijri import HijriDate
+
+
+# ---------------------------------------------------------------- data + tools
+
+def test_search_handles_spelling_variants():
+    titles = [r["title"] for r in miqaats.search("lailatul qadr")] + [r["title"] for r in miqaats.search("Lailat al-Qadr")]
+    assert "Lailat al-Qadr" in titles
+    assert any("Taher Saifuddin" in r["title"] for r in miqaats.search("urus syedna taher saifuddin"))
+
+
+def test_night_miqaat_dates_are_the_evening_of_the_listed_day():
+    row = next(r for r in miqaats.search("Lailat al-Qadr") if r["title"] == "Lailat al-Qadr")
+    out = ai.tool_miqaat_dates(row["id"], 1446)
+    occ = out["occurrences"][0]
+    expected = HijriDate(1446, 8, 22).to_gregorian()
+    assert occ["gregorian_date"] == expected.isoformat()
+    assert expected.isoformat() in occ["observed"]
+
+
+def test_miqaat_dates_range_and_limits():
+    row = miqaats.search("Hijri New Year")[0]
+    out = ai.tool_miqaat_dates(row["id"], 1440, 1447)
+    assert [o["hijri_year"] for o in out["occurrences"]] == list(range(1440, 1448))
+    assert "error" in ai.tool_miqaat_dates(row["id"], 1300, 1447)
+    assert "error" in ai.tool_miqaat_dates("nope", 1446)
+
+
+def test_convert_date_round_trip():
+    g = ai.tool_convert_date(gregorian_date="2025-03-01")
+    back = ai.tool_convert_date(hijri_year=int(g["hijri_date"].split()[-1][:-1]),
+                                hijri_month_number=g["hijri_month_number"],
+                                hijri_day=int(g["hijri_date"].split()[0]))
+    assert back["gregorian_date"] == "2025-03-01"
+    assert "error" in ai.tool_convert_date(hijri_year=1446, hijri_month_number=2, hijri_day=30)  # Safar has 29
+
+
+def test_miqaats_between_and_on_date():
+    new_year = HijriDate(1447, 0, 1).to_gregorian()
+    day = ai.tool_miqaats_on_date(new_year.isoformat())
+    assert any(m["title"] == "Hijri New Year" for m in day["miqaats"])
+    span = ai.tool_miqaats_between(new_year.isoformat(), date(new_year.year, 12, 31).isoformat(), "1")
+    assert span["days"] and all(m["priority_id"] == "1" for d in span["days"] for m in d["miqaats"])
+
+
+def test_sun_times_tool():
+    out = ai.tool_sun_times("Mumbai", "2025-06-01")
+    assert out["sunrise"] and out["sunset"] and "Mumbai" in out["city"]
+
+
+def test_zilhaj_30_falls_back_in_non_kabisa_year():
+    row = {"year": None, "hijri_month": 11, "hijri_day": 30}
+    assert miqaats.occurrence(row, 1446) is not None
+
+
+# ---------------------------------------------------------------- pages + API
+
+@pytest.mark.parametrize("path", ["/", "/?priority=", "/?year=1440&priority=3", "/calendar", "/calendar?y=2025&m=3&priority=1",
+                                  "/ask", "/sponsors/etched-memories", "/sponsors/colorful-smiles", "/manifest.webmanifest",
+                                  "/healthz", "/robots.txt"])
+def test_public_pages_need_no_login(client, path):
+    r = client.get(path)
+    assert r.status_code == 200, path
+
+
+def test_home_shows_sponsors_and_no_chicago(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "Powered by" in html and "Etched Memories" in html and "Colorful Smiles" in html
+    assert "Ask us anything" in html and "Calendar" in html
+    for word in ("Chicago", "Niyaz", "Caterer", "Thals", "Willowbrook"):
+        assert word.lower() not in html.lower()
+
+
+def test_city_cookie_and_sun_column(client):
+    r = client.get("/?city_id=1275339")  # Mumbai
+    assert "city_id=1275339" in r.headers.get("Set-Cookie", "")
+    assert "Sunrise" in r.get_data(as_text=True)
+    assert "Sunrise" in client.get("/").get_data(as_text=True)  # remembered
+
+
+def test_api(client):
+    assert client.get("/api/v1/today?city_id=1275339").get_json()["sun"]["sunrise"]
+    year = client.get("/api/v1/years/1446?priority=1").get_json()
+    assert year and all(m["priority_id"] == "1" for e in year for m in e["miqaats"])
+    assert len(client.get("/api/v1/months/2025/2").get_json()) == 28
+    assert client.get("/api/v1/days/2025-13-01").status_code == 400
+    assert client.get("/api/v1/cities/nearest?lat=41.88&lon=-87.63").get_json()["name"]
+    assert {s["id"] for s in client.get("/api/v1/sponsors").get_json()} == {"etched-memories", "colorful-smiles"}
+    assert client.get("/api/v1/miqaats/search?q=ashura").get_json()
+
+
+def test_chat_without_key_is_503_not_crash(client):
+    assert client.post("/api/v1/ask", json={"messages": [{"role": "user", "text": "hi"}]}).status_code == 503
+    assert client.post("/api/v1/sponsors/etched-memories/chat", json={"messages": [{"role": "user", "text": "hi"}]}).status_code == 503
+
+
+def test_lead_form_saves_lead(client):
+    r = client.post("/api/v1/sponsors/colorful-smiles/leads",
+                    json={"name": "Test Person", "contact": "test@example.com", "interest": "Face painting for Eid"})
+    assert r.status_code == 200
+    assert any(l["name"] == "Test Person" for l in sponsors.list_leads("colorful-smiles"))
+    assert client.post("/api/v1/sponsors/colorful-smiles/leads", json={"name": "", "contact": ""}).status_code == 400
+    assert client.post("/api/v1/sponsors/nope/leads", json={"name": "a", "contact": "b"}).status_code == 404
+
+
+def test_admin_requires_login_and_works(client):
+    assert client.get("/admin/").status_code == 302
+    client.get("/login")  # dev login (emulator only)
+    for path in ("/admin/", "/admin/leads", "/admin/leads?format=csv", "/admin/miqaats", "/admin/miqaats?q=qadr",
+                 "/admin/miqaats/new", "/admin/sponsors/etched-memories", "/admin/usage"):
+        assert client.get(path).status_code == 200, path
+
+
+def test_admin_post_needs_csrf_and_adds_knowledge(client):
+    client.get("/login")
+    assert client.post("/admin/sponsors/etched-memories/knowledge", data={"text": "x"}).status_code == 400
+    with client.session_transaction() as s:
+        token = s.get("csrf_token")
+    if not token:
+        client.get("/admin/")
+        with client.session_transaction() as s:
+            token = s["csrf_token"]
+    r = client.post("/admin/sponsors/etched-memories/knowledge",
+                    data={"csrf_token": token, "title": "Prices", "text": "Engraved tumbler: $25"})
+    assert r.status_code == 302
+    assert "Engraved tumbler" in sponsors.knowledge_text("etched-memories")
+
+
+def test_pdf_text_extraction():
+    pytest.importorskip("pypdf")
+    from pypdf import PdfWriter
+
+    import io
+    buf = io.BytesIO()
+    w = PdfWriter()
+    w.add_blank_page(200, 200)
+    w.write(buf)
+    assert sponsors.pdf_to_text(buf.getvalue()) == ""  # blank page -> no text layer -> Gemini path
+
+
+# ---------------------------------------------------------------- tool loop with a fake Gemini
+
+class FakeModels:
+    """First reply calls find_miqaat; second reply answers in text."""
+
+    def __init__(self):
+        self.calls = []
+
+    def generate_content(self, model, contents, config):
+        from google.genai import types
+
+        self.calls.append(contents)
+        if len(self.calls) == 1:
+            part = types.Part(function_call=types.FunctionCall(name="find_miqaat", args={"query": "Ashura"}))
+        else:
+            last = contents[-1].parts[0].function_response.response["result"]
+            part = types.Part(text=f"Found {len(last['matches'])} match(es).")
+        return SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(role="model", parts=[part]))],
+                               usage_metadata=None)
+
+
+def test_run_chat_executes_tools(monkeypatch):
+    fake = SimpleNamespace(models=FakeModels())
+    monkeypatch.setattr(ai, "_gemini", lambda: fake)
+    out = ai.ask_miqat([{"role": "user", "text": "When is Ashura?"}])
+    assert out["tools_used"] == ["find_miqaat"]
+    assert out["reply"].startswith("Found ")
+
+
+def test_sponsor_chat_saves_lead_via_tool(monkeypatch):
+    from google.genai import types
+
+    class LeadModels:
+        n = 0
+
+        def generate_content(self, model, contents, config):
+            LeadModels.n += 1
+            assert "KNOWLEDGE ABOUT COLORFUL SMILES" in config.system_instruction
+            if LeadModels.n == 1:
+                part = types.Part(function_call=types.FunctionCall(
+                    name="save_lead", args={"name": "Fatema", "contact": "+1 555 0100", "interest": "Henna for a wedding"}))
+            else:
+                part = types.Part(text="Thank you, the team will reach out!")
+            return SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(role="model", parts=[part]))],
+                                   usage_metadata=None)
+
+    monkeypatch.setattr(ai, "_gemini", lambda: SimpleNamespace(models=LeadModels()))
+    out = ai.ask_sponsor("colorful-smiles", [{"role": "user", "text": "I'm Fatema, +1 555 0100, need henna for a wedding"}])
+    assert out["lead_saved"] is True
+    lead = next(l for l in sponsors.list_leads("colorful-smiles") if l["name"] == "Fatema")
+    assert lead["source"] == "chat" and lead["transcript"]
+
+
+def test_clean_messages_validation():
+    with pytest.raises(ValueError):
+        ai.clean_messages([])
+    with pytest.raises(ValueError):
+        ai.clean_messages([{"role": "user", "text": "hi"}, {"role": "assistant", "text": "hello"}])
+    msgs = ai.clean_messages([{"role": "assistant", "text": "greeting"}, {"role": "user", "text": "x" * 5000}])
+    assert len(msgs) == 1 and len(msgs[0]["text"]) == ai.MAX_MESSAGE_CHARS

@@ -1,29 +1,39 @@
-name: Build and deploy to Cloud Run
+name: Deploy MumineenMiqats to Cloud Run
 
+# This file only exists on the `public` branch. master keeps its own
+# deploy.yml (the Chicago miqat-list app) - each branch's workflow only runs
+# for pushes to that branch, so the two never deploy each other.
 on:
   push:
-    branches: [master]
+    branches: [public]
   workflow_dispatch: {}
 
 env:
-  SERVICE_NAME: miqat-list
-  REGION: ${{ vars.GCP_REGION }}
-  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-  REPOSITORY: ${{ vars.GCP_AR_REPOSITORY }}
+  SERVICE_NAME: mumineen-miqats
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # All vars/secrets below come from the GitHub Environment "public"
+    # (Settings > Environments > public), NOT the repo-level ones master uses,
+    # so this can never deploy into the Chicago project.
+    environment: public
     permissions:
       contents: read
-      id-token: write # required for Workload Identity Federation — no stored key needed
+      id-token: write # Workload Identity Federation - no stored key
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Refuse to deploy into the wrong project
+        run: |
+          if [ -z "${{ vars.GCP_PROJECT_ID }}" ] || [ "${{ vars.GCP_PROJECT_ID }}" = "etched-memories-app" ]; then
+            echo "GCP_PROJECT_ID must be set on the 'public' environment to the MumineenMiqats project." >&2
+            exit 1
+          fi
+
       - name: Authenticate to Google Cloud
-        id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -32,35 +42,40 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-      - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
-
-      - name: Build image
+      - name: Build and push image
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          REPOSITORY: ${{ vars.GCP_AR_REPOSITORY }}
         run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
           IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${SERVICE_NAME}:${{ github.sha }}"
           docker build -t "$IMAGE" .
+          docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
-      - name: Push image
-        run: docker push "${IMAGE}"
-
-      # --allow-unauthenticated: Cloud Run's own IAM layer only understands
-      # Google IAM principals, not arbitrary Google accounts with an email
-      # allowlist, so it stays open at that layer - the app enforces its own
-      # Google sign-in (see auth.py) on every route instead.
-      # --service-account: without this, Cloud Run runs the container under
-      # the project's default Compute Engine service account. A dedicated
-      # runtime identity (created by gcp/setup.sh) keeps it isolated from
-      # other apps regardless.
+      # Public site: --allow-unauthenticated. Admin pages are gated by the
+      # app's own Google sign-in (ALLOWED_EMAILS). The Gemini key and other
+      # secrets come from Secret Manager in the MumineenMiqats project.
       - name: Deploy to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ${{ env.SERVICE_NAME }}
-          region: ${{ env.REGION }}
+          region: ${{ vars.GCP_REGION }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
           image: ${{ env.IMAGE }}
-          flags: --allow-unauthenticated --service-account=${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          flags: >-
+            --allow-unauthenticated
+            --service-account=${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+            --cpu=1 --memory=512Mi --min-instances=0 --max-instances=5 --timeout=120
           env_vars: |
+            GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}
             GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
-            GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}
-            SECRET_KEY=${{ secrets.APP_SECRET_KEY }}
             ALLOWED_EMAILS=${{ vars.ALLOWED_EMAILS }}
+            GEMINI_MODEL=${{ vars.GEMINI_MODEL || 'gemini-3.5-flash' }}
+            CHAT_LIMIT_PER_HOUR=${{ vars.CHAT_LIMIT_PER_HOUR || '30' }}
+            CHAT_LIMIT_PER_DAY=${{ vars.CHAT_LIMIT_PER_DAY || '3000' }}
+          secrets: |
+            SECRET_KEY=mumineen-app-secret-key:latest
+            GOOGLE_CLIENT_SECRET=mumineen-google-client-secret:latest
+            GEMINI_API_KEY=mumineen-gemini-api-key:latest

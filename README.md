@@ -1,178 +1,123 @@
-# miqat-list
+# MumineenMiqats
 
-Flask app that lists Dawoodi Bohra miqaats (and lesser urus observances) for
-a Hijri year, with Gregorian date, day of week, and (given a city)
-sunrise/sunset for that day.
+> This is the **`public` branch**. `master` is the separate Chicago Jamaat
+> miqat-list (Niyaz management) app. The two never merge, and each branch's
+> `deploy.yml` deploys only itself, to its own GCP project.
 
-Ported from [mumineen_calendar_js](https://github.com/mygulamali/mumineen_calendar_js) (MIT):
-- `hijri.py` — the tabular Hijri<->Gregorian conversion (`_lib/hijri_date.js`), both directions
-- `data/miqaats.json` — the miqaat/urus dataset (`source/data/miqaats.json`), unchanged, now only
-  used as seed data for Firestore (see below) rather than read directly at runtime
-- `priority == 1` matches that app's "miqat" (sun/moon icon); `2`/`3` are lesser urus (dot icon).
-  `4` ("ASChicago Hosted") is local to this app — any miqaat can be copied into it from the UI,
-  and any signed-in user can also author a brand new one directly ("+ Add Miqat/Majalis" on the
-  home page), recurring either on a specific Hijri date every year or on a day of the week every
-  week (e.g. a weekly Friday night majalis) — see Data: Firestore, below.
+A public, no-sign-in Dawoodi Bohra miqaat calendar:
 
-City search (`cities.py`) and sunrise/sunset (`sun.py`) are both computed
-entirely offline — no external API calls at request time:
-- `geonamescache` bundles ~34k cities with lat/lon/timezone
-- `astral` computes sunrise/sunset from that lat/lon/timezone via standard
-  solar-position math
+- **Home**: today's Hijri date, sunrise/sunset for your city, today's miqaats,
+  what's coming up, and the full Hijri year filtered by priority.
+- **Calendar**: a Gregorian month grid with Hijri dates, miqaats and
+  sunrise/sunset. On phones it becomes a day list.
+- **Ask about Miqat**: a Gemini assistant ("When was Urs Syedna Taher
+  Saifuddin in 1440H?"). Every date it gives comes from the app's own
+  Hijri code, through tool calls. The model never works out dates itself.
+- **Sponsors**: Etched Memories ("Powered by") and Colorful Smiles
+  ("Sponsored by"). Each has a **Visit website** button and an **Ask us
+  anything** chat based on knowledge an admin loads (pasted text or PDFs).
+  The chat collects **leads** (name and phone or email), and the sponsor
+  page also has a "Contact me" form.
+- **Admin** (`/admin`, Google sign-in, `ALLOWED_EMAILS` only): load sponsor
+  knowledge, work through leads (and export them as CSV), correct miqaats,
+  rename priorities, and see Gemini usage.
 
-## Data: Firestore
+The city is chosen by search or **📍 Near me** (browser location → nearest
+city) and remembered in a cookie. City search (`geonamescache`) and
+sunrise/sunset (`astral`) run fully offline.
 
-`priorities` and `miqaats` are Firestore collections (`db.py`, `miqaats.py`) —
-each miqaat document has a `priority_id` field that's meant to work like a
-foreign key into `priorities/{id}`. Firestore itself doesn't enforce that
-(no schema, no FK constraints), so `db.require_priority()` is where it's
-enforced instead: every write that sets a priority_id goes through it first
-and raises `db.ForeignKeyError` if that priority doesn't exist.
+## Mobile apps (planned)
 
-Every `miqaats` document also has a `recurrence_type`: `"hijri"` (the
-default — matches on `hijri_month`/`hijri_day`, every Hijri year) or
-`"weekly"` (matches on `weekday`, 0=Monday..6=Sunday, every Gregorian week —
-user-added only, via "+ Add Miqat/Majalis"). `miqaats.load_year_index()` and
-`miqaats.load_weekly_index()` are queried separately and merged per day in
-`app.py`'s `_year_payload`/`_day_payload`, since a weekly row has no
-Hijri date to index by.
+Everything the pages show is also available from `/api/v1`, so the
+Android/iOS apps need no backend work:
 
-Auth is never a password, in either environment:
-- **Locally**: `FIRESTORE_EMULATOR_HOST` points the client at the emulator,
-  which doesn't check credentials at all.
-- **Cloud Run**: with that env var unset, the client authenticates as the
-  container's attached service account via Application Default Credentials.
+| Endpoint | |
+|---|---|
+| `GET /api/v1/today?city_id=` | today + next 3 miqaat days |
+| `GET /api/v1/days/YYYY-MM-DD?priority=&city_id=` | one day |
+| `GET /api/v1/years/<hijri year>?priority=&city_id=` | days with miqaats in a Hijri year |
+| `GET /api/v1/months/<year>/<month>?priority=&city_id=` | every day of a Gregorian month |
+| `GET /api/v1/miqaats/search?q=` · `/priorities` · `/hijri/months` | |
+| `GET /api/v1/cities?q=` · `/cities/nearest?lat=&lon=` | |
+| `GET /api/v1/sponsors` | |
+| `POST /api/v1/ask` `{messages:[{role,text}], city_id?}` | → `{reply}` |
+| `POST /api/v1/sponsors/<id>/chat` `{messages}` | → `{reply, lead_saved}` |
+| `POST /api/v1/sponsors/<id>/leads` `{name, contact, interest, messages?}` | |
 
-## Auth: Google sign-in + self-service access requests
+Chats are stateless: the client sends the conversation so far each time.
+The design is defined in **`design/tokens.json`** (colours for light and
+dark, type, spacing, radii, tab bar). `static/tokens.css` mirrors it, and the
+apps should read the same file. The menu is the same everywhere:
+**Home · Calendar · Ask**.
 
-Every route requires a Google sign-in (`auth.py`) — enforced by the app
-itself, not Cloud Run's IAM layer (that only understands Google IAM
-principals, not an arbitrary Google account with an email allowlist), so
-Cloud Run stays `--allow-unauthenticated` at the ingress level while the app
-gates access on top of it. No passwords anywhere: it's a standard OAuth 2.0 /
-OpenID Connect flow against Google, same code path locally and in prod.
+## Data (Firestore)
 
-Two tiers of access:
-- **Bootstrap admins** — emails in the `ALLOWED_EMAILS` env var. Always let
-  in, and the only accounts that can reach **Settings** (nav bar, top
-  right). This exists so there's always at least one account that can
-  approve everyone else, even before Firestore has any requests in it.
-- **Everyone else** — any other Google account that signs in lands in the
-  `access_requests` Firestore collection (`access_requests.py`) as
-  `pending`, and sees a "request sent" page instead of the app. An admin
-  reviews pending/approved/denied requests and approves or denies them from
-  **Settings > Access Requests** — no env var edits or redeploys needed for
-  that part; it's just a Firestore write.
+| Collection | |
+|---|---|
+| `priorities/{1,2,3}` | names (editable in admin) |
+| `miqaats/{id}` | title, description, phase (`day`/`night`), hijri_month (0-based), hijri_day, year, priority_id |
+| `sponsors/{slug}` + `knowledge/{id}` | details; chat knowledge as text (PDFs are converted to text at upload) |
+| `leads/{id}` | sponsor_id, name, contact, interest, notes, source (`chat`/`form`), transcript, status |
+| `ai_usage/{id}` | one record per Gemini call (feature, model, tokens) |
+| `rate_limits/{id}` | chat rate-limit counters (TTL on `expires_at`) |
 
-Required env vars (see `.env.example`):
-- `SECRET_KEY` — signs the Flask session cookie. Any random value works
-  (`openssl rand -hex 32`); it just needs to stay stable so sessions survive
-  restarts, and secret so cookies can't be forged.
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — a Google OAuth 2.0 "Web
-  application" client (Google Cloud Console > APIs & Services >
-  Credentials). This repo reuses the client already created for
-  etched-memories-app, since it's the same GCP project.
-- `ALLOWED_EMAILS` — comma-separated list of bootstrap admin emails. Leave
-  empty/unset and no one can reach Settings to approve anyone — set at
-  least your own email.
+A **night** miqaat is listed on the day whose evening it falls on.
+Lailat al-Qadr, for example, is listed on 22 Ramadaan because it is the
+23rd night.
 
-**One manual step, per environment**: the OAuth client's "Authorized
-redirect URIs" list (Console > Credentials > this client) must include this
-app's exact callback URL, or Google rejects the login with
-`redirect_uri_mismatch`:
-- Local: `http://localhost:8080/auth/callback`
-- Cloud Run: `https://<the-deployed-service-url>/auth/callback`
+Miqaats are read through a 5-minute in-memory cache, because the data
+rarely changes and the site is public.
 
-There's no API for editing that list — it's a one-time manual add in the
-Console for each URL.
+## Gemini
+
+- The app uses its **own** key (`GEMINI_API_KEY`, stored in Secret Manager
+  in the MumineenMiqats project), never the Etched Memories keys. In the
+  Cloud Console, restrict the key to the Generative Language API and set a
+  budget alert.
+- The model is set by `GEMINI_MODEL` (default `gemini-3.5-flash`).
+- Abuse limits: `CHAT_LIMIT_PER_HOUR` per visitor per chat (default 30) and
+  `CHAT_LIMIT_PER_DAY` for everyone combined (default 3000). Messages are
+  capped at 1,500 characters, and only the last 16 are sent.
+- Sponsor knowledge is sent with every sponsor-chat message. Admin shows its
+  size, so keep it concise.
 
 ## Run locally
 
-```
-cp .env.example .env   # then fill in SECRET_KEY / GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / ALLOWED_EMAILS
-docker compose up -d firestore-emulator app
-docker compose --profile tools run --rm seed   # one-off: loads data/miqaats.json in
-```
-
-Then open http://localhost:8080 and sign in with an allowed Google account.
-Re-running `seed` is safe — it overwrites the same deterministic document ids
-rather than duplicating them (though any already-copied "ASChicago Hosted"
-entries are untouched, since those get random ids).
-
-Every route reads from Firestore now (there's no JSON-file fallback), so
-`./docker-run.sh` alone needs `FIRESTORE_EMULATOR_HOST` pointed at a running
-emulator to do anything useful — `docker compose` is the real local dev path.
-
-### Running against real GCP Firestore instead of the emulator
-
-`docker-compose.gcp.yml` overrides the `app`/`seed` services to talk to the
-real Firestore database in `etched-memories-app` instead of the emulator,
-authenticating via your own `gcloud auth application-default login` (no
-downloaded service-account key). One-time setup and details are documented
-in that file.
+Windows has no Python, so run Docker from WSL. The app listens on
+**http://localhost:8081**, so it can run beside the Chicago app on 8080.
 
 ```bash
-./run-gcp.sh
+DEV_LOGIN_EMAIL=admin@local.test ALLOWED_EMAILS=admin@local.test GOOGLE_CLIENT_ID= \
+  docker compose -p mumineen-miqats up -d --build app
+docker compose -p mumineen-miqats run --rm seed      # miqaats, priorities, sponsors
+docker compose -p mumineen-miqats run --rm test      # test suite against the emulator
 ```
 
-Run this from WSL, not Windows-side git-bash/PowerShell — the credentials
-volume mount needs `$HOME` to resolve to your Linux home. The script always
-tears down first and tears down again on exit/Ctrl+C, and always rebuilds
-the image before starting — this machine has two independent Docker engines
-(Docker Desktop vs WSL's own `dockerd`) with separate image caches, so
-skipping either step risks silently running a stale build left over from
-whichever engine you used last.
+- `DEV_LOGIN_EMAIL` signs you into `/admin` without Google. It only works
+  when the Firestore emulator is in use.
+- Add `GEMINI_API_KEY=...` to switch on the chats.
+- `GOOGLE_CLIENT_ID=` is blank on purpose: an existing `.env` belongs to the
+  Chicago app, so its value is overridden here.
 
-## API
+## Deploy (new GCP project)
 
-All routes below require a signed-in session (see Auth, above) — an
-anonymous request gets redirected into the Google login flow instead of JSON.
+1. Create the GCP project, link billing, then run
+   `PROJECT_ID=<id> ./gcp/setup.sh`.
+2. Create an OAuth client (Web application) in that project. Add the
+   redirect URI `https://<cloud-run-url>/auth/callback`.
+3. In GitHub, go to **Settings > Environments** and create **`public`**
+   (limited to the `public` branch). Add the variables the script prints.
+   They must go on the environment, not at repo level, because repo-level
+   variables belong to the Chicago app.
+4. Add the Gemini key and OAuth client secret to Secret Manager (the
+   commands are printed by the script).
+5. Push the `public` branch. This runs `.github/workflows/deploy.yml`.
+6. Seed once against the project:
+   `GOOGLE_CLOUD_PROJECT=<id> python scripts/seed_firestore.py`
+   (using your own gcloud ADC). Re-running is safe: sponsors an admin has
+   edited are left alone.
 
-- `GET /api/miqats/today?priority=1&city_id=1275339`
-- `GET /api/miqats/2026-09-07?priority=1&city_id=1275339` (Gregorian date)
-- `GET /api/miqats/year/1448?priority=1&city_id=1275339` (Hijri year)
-- `GET /api/cities?q=london`
-- `POST /miqaats/<doc_id>/copy-to-hosted` (form fields `year`, `priority`,
-  `city_id`) — copies that miqaat into priority `4` ("ASChicago Hosted") and
-  redirects back to the same year/priority/city view.
-- `GET /miqaats/new` / `POST /miqaats/new` — form to author a brand new
-  miqaat/majalis straight into priority `4`. Form fields: `title`,
-  `description` (optional), `phase` (`day`/`night`), `recurrence_type`
-  (`hijri`, with `hijri_month` 0-11 + `hijri_day`; or `weekly`, with
-  `weekday` 0=Monday..6=Sunday).
+## Credits
 
-`priority` is `1`/`2`/`3`/`4` and optional (omit for all); `city_id` is
-optional too (omit to skip sunrise/sunset). City ids come from `/api/cities`.
-
-## Deploy
-
-Dockerized for Google Cloud Run, deployed automatically by
-`.github/workflows/deploy.yml` on every push to `master` (or manually via the
-Actions tab's "Run workflow"), using Workload Identity Federation — no stored
-GCP key in GitHub.
-
-**Not deploy-ready as-is anymore**: the deployed Cloud Run service has no
-Firestore database, and its runtime service account has no `datastore.user`
-role — both were only set up for the local emulator so far. Deploying the
-current code would 500 on every request. Wiring this up for real would mean
-extending `gcp/setup.sh` with a one-time `gcloud firestore databases create`
-and granting `miqat-list-runtime` `roles/datastore.user`, then running
-`scripts/seed_firestore.py` once against the real project.
-
-One-time setup this repo already has, before *that* first deploy will work:
-1. Run `./gcp/setup.sh` once (locally or in Cloud Shell, with `gcloud`
-   authenticated to the target project) — creates the Artifact Registry repo,
-   the runtime service account, and a repo-scoped Workload Identity Provider.
-2. Set the GitHub repo variables it prints (Settings > Secrets and variables
-   > Actions > Variables) — already done for this repo; re-run only needed if
-   the project/resources are ever recreated.
-
-Also needed for Google sign-in in production (`deploy.yml` passes these
-through as the Cloud Run service's env vars):
-- Repo **variables**: `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`
-- Repo **secrets**: `GOOGLE_CLIENT_SECRET`, `APP_SECRET_KEY`
-
-And once the Cloud Run URL is known, add
-`https://<that-url>/auth/callback` to the OAuth client's authorized redirect
-URIs in the Console (see Auth, above) — login will fail with
-`redirect_uri_mismatch` until that's done.
+Hijri conversion and miqaat data are ported from
+[mumineen_calendar_js](https://github.com/mygulamali/mumineen_calendar_js) (MIT).

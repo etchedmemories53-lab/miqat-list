@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name }} — Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>{{ s.name }}</h1>
+  {% include "admin/_nav.html" %}
+
+  <h2>Chat knowledge</h2>
+  <p class="muted small">Everything here is what the “Ask us anything” chat knows about {{ s.name }}: services, prices, FAQs, policies, turnaround, delivery areas, how to order. It is sent with every chat message, so keep it accurate and to the point.</p>
+  {% set pct = (100 * total_chars / warn_chars)|round|int %}
+  <div class="meter {{ 'warn' if total_chars > warn_chars }}"><span style="width:{{ [pct, 100]|min }}%"></span></div>
+  <p class="muted small">{{ '{:,}'.format(total_chars) }} characters (≈{{ '{:,}'.format(total_chars // 4) }} tokens per message){% if total_chars > warn_chars %} · this is a lot: chats get slower and cost more. Consider trimming.{% endif %}</p>
+
+  {% for k in knowledge %}
+    <section class="card">
+      {% if edit_id == k.id %}
+        <form method="post" action="{{ url_for('admin.knowledge_update', sponsor_id=s.id, knowledge_id=k.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Title <input type="text" name="title" value="{{ k.title }}"></label>
+          <label>Text <textarea name="text" style="min-height:20rem">{{ k.text }}</textarea></label>
+          <button class="btn" type="submit">Save</button>
+          <a class="btn ghost" href="{{ url_for('admin.sponsor', sponsor_id=s.id) }}">Cancel</a>
+        </form>
+      {% else %}
+        <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">
+          <h3 style="margin:0;flex:1">{{ k.title }}</h3>
+          <span class="muted small">{{ 'PDF · ' ~ k.filename if k.kind == 'pdf' else 'Text' }} · {{ '{:,}'.format(k.chars or 0) }} chars{% if k.created_by %} · {{ k.created_by }}{% endif %}</span>
+        </div>
+        <div class="knowledge-text" style="margin:8px 0">{{ k.text }}</div>
+        <a class="btn ghost" href="{{ url_for('admin.sponsor', sponsor_id=s.id, edit=k.id) }}">Edit text</a>
+        <form class="inline-form" method="post" action="{{ url_for('admin.knowledge_delete', sponsor_id=s.id, knowledge_id=k.id) }}" onsubmit="return confirm('Remove this knowledge?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn danger" type="submit">Remove</button>
+        </form>
+      {% endif %}
+    </section>
+  {% else %}
+    <p class="flash">No knowledge yet - the chat will only offer to have the team get in touch.</p>
+  {% endfor %}
+
+  <div class="grid-2">
+    <section class="card">
+      <h3>Add text</h3>
+      <form method="post" action="{{ url_for('admin.knowledge_add', sponsor_id=s.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Title <input type="text" name="title" placeholder="e.g. Prices 2026, FAQs, Delivery"></label>
+        <label>Text <textarea name="text" required placeholder="Paste or type anything the chat should know…"></textarea></label>
+        <button class="btn" type="submit">Add text</button>
+      </form>
+    </section>
+    <section class="card">
+      <h3>Upload a PDF</h3>
+      <form method="post" action="{{ url_for('admin.knowledge_add', sponsor_id=s.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Title (optional) <input type="text" name="title" placeholder="Defaults to the file name"></label>
+        <label>PDF (up to 25 MB) <input type="file" name="pdf" accept="application/pdf" required></label>
+        <p class="muted small">The text is pulled out once and saved; the file itself isn't kept. Scanned PDFs are read by Gemini. Check the text afterwards and edit if needed.</p>
+        <button class="btn" type="submit">Upload</button>
+      </form>
+    </section>
+  </div>
+
+  <h2>Details</h2>
+  <form method="post" action="{{ url_for('admin.sponsor_save', sponsor_id=s.id) }}" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="row">
+      <label>Name <input type="text" name="name" value="{{ s.name }}" required></label>
+      <label>Shown as
+        <select name="role">
+          {% for r in ['Powered by', 'Sponsored by'] %}<option {{ 'selected' if s.role == r }}>{{ r }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Order <input type="number" name="order" value="{{ s.get('order', 0) }}"></label>
+    </div>
+    <label>Tagline <input type="text" name="tagline" value="{{ s.tagline or '' }}"></label>
+    <label>Description <textarea name="description" style="min-height:5rem">{{ s.description or '' }}</textarea></label>
+    <div class="row">
+      <label>Website <input type="url" name="website_url" value="{{ s.website_url or '' }}"></label>
+      <label>Logo (static path) <input type="text" name="logo" value="{{ s.logo or '' }}"></label>
+    </div>
+    <div class="row">
+      <label>Email <input type="email" name="email" value="{{ s.email or '' }}"></label>
+      <label>Phone <input type="tel" name="phone" value="{{ s.phone or '' }}"></label>
+      <label>WhatsApp (with country code) <input type="tel" name="whatsapp" value="{{ s.whatsapp or '' }}"></label>
+    </div>
+    <label>Chat greeting <input type="text" name="greeting" value="{{ s.greeting or '' }}"></label>
+    <label>How the chat asks for contact details <input type="text" name="lead_prompt" value="{{ s.lead_prompt or '' }}" placeholder="Would you like someone from our team to get in touch? …"></label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" {{ 'checked' if s.get('active', True) }}> Show in the app</label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="chat_enabled" {{ 'checked' if s.get('chat_enabled', True) }}> “Ask us anything” chat on</label>
+    <button class="btn" type="submit">Save details</button>
+  </form>
+{% endblock %}

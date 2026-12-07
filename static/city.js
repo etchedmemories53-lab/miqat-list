@@ -1,0 +1,62 @@
+(function () {
+  "use strict";
+
+  var input = document.getElementById("city-search");
+  var results = document.getElementById("city-results");
+  var locate = document.getElementById("city-locate");
+  if (!input || !results) return;
+
+  function choose(id) {
+    var url = new URL(window.location.href);
+    url.searchParams.set("city_id", id);
+    window.location.href = url.toString();
+  }
+
+  function clear() { results.innerHTML = ""; results.hidden = true; }
+
+  var timer = null;
+  input.addEventListener("input", function () {
+    clearTimeout(timer);
+    var q = input.value.trim();
+    if (q.length < 2) { clear(); return; }
+    timer = setTimeout(function () {
+      fetch("/api/v1/cities?q=" + encodeURIComponent(q))
+        .then(function (r) { return r.json(); })
+        .then(function (list) {
+          results.innerHTML = "";
+          if (!list.length) { clear(); return; }
+          list.forEach(function (c) {
+            var opt = document.createElement("div");
+            opt.className = "city-option";
+            opt.tabIndex = 0;
+            opt.textContent = c.name + ", " + c.country_name;
+            opt.addEventListener("click", function () { choose(c.id); });
+            opt.addEventListener("keydown", function (e) { if (e.key === "Enter") choose(c.id); });
+            results.appendChild(opt);
+          });
+          results.hidden = false;
+        });
+    }, 200);
+  });
+
+  document.addEventListener("click", function (e) {
+    if (e.target !== input && !results.contains(e.target)) clear();
+  });
+
+  if (locate) {
+    if (!navigator.geolocation) { locate.hidden = true; return; }
+    locate.addEventListener("click", function () {
+      locate.disabled = true;
+      locate.textContent = "Locating…";
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        fetch("/api/v1/cities/nearest?lat=" + pos.coords.latitude + "&lon=" + pos.coords.longitude)
+          .then(function (r) { return r.json(); })
+          .then(function (c) { if (c && c.id) choose(c.id); });
+      }, function () {
+        locate.disabled = false;
+        locate.textContent = "📍 Near me";
+        alert("Couldn't get your location. Type your city instead.");
+      }, { maximumAge: 3600000, timeout: 10000 });
+    });
+  }
+})();

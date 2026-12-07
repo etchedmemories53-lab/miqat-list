@@ -3,3 +3,6 @@ __pycache__/
 .git/
 .venv/
 venv/
+.env
+.env.*
+!.env.example

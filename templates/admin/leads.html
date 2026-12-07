@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Leads — Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>Leads</h1>
+  {% include "admin/_nav.html" %}
+
+  <form method="get" class="filters">
+    <select name="sponsor" style="width:auto">
+      <option value="">All businesses</option>
+      {% for id, name in names.items() %}<option value="{{ id }}" {{ 'selected' if sponsor_id == id }}>{{ name }}</option>{% endfor %}
+    </select>
+    <select name="status" style="width:auto">
+      <option value="">Any status</option>
+      {% for st in statuses %}<option {{ 'selected' if status == st }}>{{ st }}</option>{% endfor %}
+    </select>
+    <button class="btn ghost" type="submit">Filter</button>
+    <a class="btn ghost" href="{{ url_for('admin.leads', sponsor=sponsor_id or '', status=status or '', format='csv') }}">Download CSV</a>
+  </form>
+
+  {% for l in leads %}
+    <section class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline">
+        <h3 style="margin:0;flex:1">{{ l.name }} · <a href="{{ ('mailto:' if '@' in l.contact else 'tel:') ~ l.contact }}">{{ l.contact }}</a></h3>
+        <span class="pill">{{ l.status }}</span>
+      </div>
+      <div class="muted small">{{ names.get(l.sponsor_id, l.sponsor_id) }} · {{ l.created_at.strftime('%d %b %Y %H:%M') if l.created_at }} UTC · via {{ l.source }}</div>
+      {% if l.interest %}<p><b>Interested in:</b> {{ l.interest }}</p>{% endif %}
+      {% if l.notes %}<p><b>Notes:</b> {{ l.notes }}</p>{% endif %}
+      {% if l.transcript %}
+        <details><summary class="muted small">Conversation ({{ l.transcript|length }} messages)</summary>
+          <div class="chat-log" style="min-height:0;margin-top:8px">
+            {% for m in l.transcript %}<div class="msg {{ m.role }}">{{ m.text }}</div>{% endfor %}
+          </div>
+        </details>
+      {% endif %}
+      <form method="post" action="{{ url_for('admin.lead_update', lead_id=l.id) }}" class="sponsor-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="back" value="{{ request.full_path }}">
+        {% for st in statuses if st != l.status %}
+          <button class="btn ghost" name="status" value="{{ st }}">Mark {{ st }}</button>
+        {% endfor %}
+        <button class="btn danger" name="delete" value="1" onclick="return confirm('Delete this lead?')">Delete</button>
+      </form>
+    </section>
+  {% else %}
+    <p class="muted">No leads yet.</p>
+  {% endfor %}
+{% endblock %}

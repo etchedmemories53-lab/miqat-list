@@ -1,58 +1,66 @@
 {% extends "base.html" %}
+{% from "_macros.html" import city_picker %}
 
-{% block title %}Calendar &mdash; Miqat List{% endblock %}
+{% block title %}Calendar — {{ month_name }} {{ year }} — {{ app_name }}{% endblock %}
 
 {% block content %}
-    <div class="page-header">
-      <h1>Calendar &mdash; {{ month_name }} {{ year }}</h1>
+  <div class="cal-head">
+    <div>
+      <h1>{{ month_name }} {{ year }}</h1>
+      <div class="hijri-span">{{ hijri_span }}</div>
     </div>
-
-    <div class="controls cal-controls">
-      <a class="year-nav" href="{{ url_for('calendar_view', year=prev_year, month=prev_month) }}">&larr; {{ prev_month_name }}</a>
-      <a class="year-nav" href="{{ url_for('calendar_view', year=next_year, month=next_month) }}">{{ next_month_name }} &rarr;</a>
+    <div class="year-nav">
+      <a class="chip" href="{{ url_for('calendar_view', y=prev_m[0], m=prev_m[1], priority=priority or '') }}" aria-label="Previous month">‹</a>
+      <a class="chip" href="{{ url_for('calendar_view', priority=priority or '') }}">Today</a>
+      <a class="chip" href="{{ url_for('calendar_view', y=next_m[0], m=next_m[1], priority=priority or '') }}" aria-label="Next month">›</a>
     </div>
+  </div>
 
-    <div class="cal-legend">
-      <span class="cal-legend-item"><span class="cal-dot cal-hosted"></span> Hosted Miqaat</span>
-      <span class="cal-legend-item"><span class="cal-dot cal-personal"></span> Personal Function</span>
-    </div>
+  <div class="filters">
+    <a class="chip {{ 'active' if priority is none }}" href="{{ url_for('calendar_view', y=year, m=month) }}">All</a>
+    <a class="chip {{ 'active' if priority == '1' }}" href="{{ url_for('calendar_view', y=year, m=month, priority='1') }}">Miqats</a>
+    <a class="chip {{ 'active' if priority == '2' }}" href="{{ url_for('calendar_view', y=year, m=month, priority='2') }}">{{ priority_names.get('2', 'Priority 2') }}</a>
+    <a class="chip {{ 'active' if priority == '3' }}" href="{{ url_for('calendar_view', y=year, m=month, priority='3') }}">{{ priority_names.get('3', 'Priority 3') }}</a>
+  </div>
+  <div class="legend">
+    <span><span class="dot p1"></span>{{ priority_names.get('1', 'Miqat') }}</span>
+    <span><span class="dot p2"></span>{{ priority_names.get('2', 'Priority 2') }}</span>
+    <span><span class="dot p3"></span>{{ priority_names.get('3', 'Priority 3') }}</span>
+  </div>
 
-    <div class="cal-table-wrap">
-      <table class="cal-table">
-        <thead>
-          <tr>
-            {% for name in weekday_headers %}<th>{{ name }}</th>{% endfor %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for week in weeks %}
-            <tr>
-              {% for cell in week %}
-                {% if cell is none %}
-                  <td class="cal-day empty"></td>
-                {% else %}
-                  <td class="cal-day {{ 'today' if cell.iso == today_iso else '' }}">
-                    <div class="cal-daynum">
-                      {{ cell.day }}<span class="cal-weekday-mobile">{{ cell.weekday_short }}</span>
-                      <span class="cal-hijri">{{ cell.hijri_label }}</span>
-                    </div>
-                    <ul class="cal-entries">
-                      {% for m in cell.entries %}
-                        <li class="{{ 'cal-personal' if m.kind == 'personal' else 'cal-hosted' }}">
-                          {% if m.kind == 'personal' %}
-                            <a href="{{ url_for('index', year=cell.hijri_year) }}" title="{{ m.title }}">{{ m.title }}</a>
-                          {% else %}
-                            <a href="{{ url_for('niyaz_invoice', miqaat_id=m.id, gregorian_date=cell.iso, year=cell.hijri_year) }}" title="{{ m.title }}">{{ m.title }}</a>
-                          {% endif %}
-                        </li>
-                      {% endfor %}
-                    </ul>
-                  </td>
+  <table class="cal">
+    <thead><tr>{% for h in weekday_headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for week in weeks %}
+        <tr>
+          {% for d in week %}
+            {% if d is none %}
+              <td class="empty"></td>
+            {% else %}
+              <td class="{{ 'today' if d.gregorian_date == today_iso }} {{ 'no-miqaat' if not d.miqaats }}">
+                <div class="num">
+                  <b data-wd="{{ d.day_name }}">{{ d.gregorian_date[8:10]|int }}</b>
+                  <span>{{ d.hijri_date.day }} {{ d.hijri_date.month_name_short }}</span>
+                </div>
+                {% if d.miqaats %}
+                  <ul>
+                    {% for m in d.miqaats %}<li class="p{{ m.priority_id }}" title="{{ m.title }}{{ ' (night)' if m.phase == 'night' }}">{{ m.title }}{{ ' ☾' if m.phase == 'night' }}</li>{% endfor %}
+                  </ul>
                 {% endif %}
-              {% endfor %}
-            </tr>
+                {% if d.sun %}<div class="sun">☀ {{ d.sun.sunrise or '—' }} · ☾ {{ d.sun.sunset or '—' }}</div>{% endif %}
+              </td>
+            {% endif %}
           {% endfor %}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <section class="card" style="margin-top:16px">
+    {{ city_picker(city) }}
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='city.js') }}"></script>
 {% endblock %}

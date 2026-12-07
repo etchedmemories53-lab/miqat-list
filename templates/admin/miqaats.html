@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Miqaats — Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>Miqaats</h1>
+  {% include "admin/_nav.html" %}
+
+  <form method="get" class="filters">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search title or description" style="flex:1;min-width:12rem">
+    <button class="btn ghost" type="submit">Search</button>
+    <a class="btn" href="{{ url_for('admin.miqaat_form') }}">+ Add miqaat</a>
+  </form>
+
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Hijri date</th><th>Title</th><th>Phase</th><th>Priority</th><th>From</th><th></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.hijri_day }} {{ month_names[r.hijri_month] }}</td>
+            <td><b>{{ r.title }}</b>{% if r.description %}<div class="muted">{{ r.description }}</div>{% endif %}</td>
+            <td>{{ r.phase }}</td>
+            <td><span class="dot p{{ r.priority_id }}"></span>{{ priority_names.get(r.priority_id, r.priority_id) }}</td>
+            <td>{{ (r.year ~ 'H') if r.year else '' }}</td>
+            <td><a href="{{ url_for('admin.miqaat_form', miqaat_id=r.id) }}">Edit</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="muted">Nothing found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Priority names</h2>
+  <form method="post" action="{{ url_for('admin.priorities_save') }}" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="row">
+      {% for pid in ['1', '2', '3'] %}
+        <label>Priority {{ pid }} <input type="text" name="name_{{ pid }}" value="{{ priority_names.get(pid, '') }}"></label>
+      {% endfor %}
+    </div>
+    <button class="btn" type="submit">Save names</button>
+  </form>
+{% endblock %}

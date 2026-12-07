@@ -1,204 +1,82 @@
 {% extends "base.html" %}
+{% from "_macros.html" import day_rows, miqaat_items, city_picker, sponsor_cards %}
 
-{% block title %}Miqat List &mdash; {{ hijri_year }}H{% endblock %}
+{% block title %}{{ app_name }} — Miqaats {{ hijri_year }}H{% endblock %}
 
 {% block content %}
-    <div class="page-header">
-      <h1>Miqat List &mdash; {{ hijri_year }}H</h1>
-    </div>
-
-    <form method="get" class="controls">
-      <label>
-        Hijri Year
-        <input type="number" name="year" value="{{ hijri_year }}" min="1" max="1600">
-      </label>
-      <label>
-        Priority
-        <select name="priority">
-          <option value="" {{ "selected" if priority is none else "" }}>All</option>
-          {% for pid in ["1", "2", "3", "4"] %}
-            <option value="{{ pid }}" {{ "selected" if priority == pid else "" }}>{{ pid }} &mdash; {{ priority_names.get(pid, pid) }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label class="city-field">
-        City
-        <div class="city-search">
-          <input type="text" id="city-search" autocomplete="off" placeholder="Search a city..."
-                 value="{{ (city.name + ', ' + city.country) if city else '' }}">
-          <input type="hidden" name="city_id" id="city-id" value="{{ city.id if city else '' }}">
-          <div id="city-results" class="city-results" hidden></div>
+  <div class="grid-2">
+    <section class="card today-card" aria-labelledby="today-h">
+      <p class="card-title" id="today-h">Today</p>
+      <div class="today-hijri">{{ today.hijri_date.day }} {{ today.hijri_date.month_name }} {{ today.hijri_date.year }}H</div>
+      <div class="today-greg">{{ today.day_name }}, {{ today_iso }}</div>
+      {% if today.sun %}
+        <div class="sun-row">
+          <span>☀ Sunrise <b>{{ today.sun.sunrise or '—' }}</b></span>
+          <span>☾ Sunset <b>{{ today.sun.sunset or '—' }}</b></span>
+          <span class="muted">{{ city.name }}</span>
         </div>
-      </label>
-      <label class="thals-filter-field">
-        Min Thals
-        <input type="number" name="min_thals" min="1" value="{{ min_thals or '' }}" placeholder="Any">
-      </label>
-      <button type="submit">Go</button>
-      {% if priority != "4" or (city and city.id != default_city_id) or min_thals %}
-        <a class="year-nav" href="{{ url_for('index', year=hijri_year) }}">Clear Filters</a>
       {% endif %}
-      <a class="year-nav" href="?year={{ hijri_year - 1 }}&priority={{ priority if priority is not none else '' }}&city_id={{ city.id if city else '' }}&min_thals={{ min_thals or '' }}">&larr; {{ hijri_year - 1 }}H</a>
-      <a class="year-nav" href="?year={{ hijri_year + 1 }}&priority={{ priority if priority is not none else '' }}&city_id={{ city.id if city else '' }}&min_thals={{ min_thals or '' }}">{{ hijri_year + 1 }}H &rarr;</a>
-      {% if current_user.is_admin %}
-        <a class="csv-link"
-           href="{{ url_for('download_csv', year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">
-          &#8681; Download CSV
-        </a>
+      {% if today.miqaats %}
+        <div class="today-miqaats">{{ miqaat_items(today.miqaats) }}</div>
       {% endif %}
-      <a class="add-link" href="{{ url_for('new_miqaat_form') }}">+ Add Miqat/Majalis</a>
-      <a class="add-link" href="{{ url_for('bulk_edit_miqaats_form') }}">Bulk Edit Hosted Miqaats</a>
-    </form>
+    </section>
 
-    {% macro miqaat_table(rows) %}
-      <table class="miqaats">
-        <thead>
-          <tr>
-            <th>Date</th>
-            {% if city %}<th>Sun</th>{% endif %}
-            <th>Miqaat</th>
-            <th>Niyaz</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for entry in rows %}
-            <tr class="{{ 'today' if entry.gregorian_date == today_iso else '' }}">
-              <td class="date-cell">
-                <div class="greg">{{ entry.gregorian_date }} &middot; {{ entry.day_name }}</div>
-                <div class="hijri">
-                  {{ entry.hijri_date.day }}
-                  <span class="month-long">{{ entry.hijri_date.month_name }}</span><span class="month-short">{{ entry.hijri_date.month_name_short }}</span>
-                  {{ entry.hijri_date.year }}H
-                </div>
-              </td>
-              {% if city %}
-                <td class="sun-cell">
-                  <div>&#9728; {{ entry.sun.sunrise or "—" }}</div>
-                  <div>&#9789; {{ entry.sun.sunset or "—" }}</div>
-                </td>
-              {% endif %}
-              <td>
-                <ul>
-                  {% for m in entry.miqaats %}
-                    {% if m.kind == "personal" %}
-                      <li class="personal-function">
-                        <span class="title">{{ m.title }}</span>
-                        {% if m.description %}<span class="description">{{ m.description }}</span>{% endif %}
-                        <span class="meta">personal function</span>
-                        <form method="post" action="{{ url_for('remove_personal_function', function_id=m.id) }}" class="copy-form"
-                              onsubmit="return confirm('Remove this personal function?');">
-                          <input type="hidden" name="year" value="{{ hijri_year }}">
-                          <input type="hidden" name="priority" value="{{ priority if priority is not none else '' }}">
-                          <input type="hidden" name="city_id" value="{{ city.id if city else '' }}">
-                          <button type="submit" class="remove-btn">Remove</button>
-                        </form>
-                      </li>
-                    {% else %}
-                      <li class="priority-{{ m.priority_id }}">
-                        <span class="title">{{ m.title }}</span>
-                        {% if m.description %}<span class="description">{{ m.description }}</span>{% endif %}
-                        {% if m.combined_with %}<span class="combined-note">Also serves as {{ m.combined_with }}</span>{% endif %}
-                        {% if m.moved_from %}<span class="combined-note">Moved from {{ m.moved_from }} (this year only)</span>{% endif %}
-                        <span class="meta">phase: {{ m.phase }} &middot; priority: {{ m.priority_id }} &mdash; {{ priority_names.get(m.priority_id, m.priority_id) }}{% if m.recurrence_label %} &middot; {{ m.recurrence_label }}{% endif %}</span>
-                        {% if m.priority_id == hosted_priority_id %}
-                          <div class="hosted-actions">
-                            <a class="copy-btn"
-                               href="{{ url_for('edit_miqaat_form', miqaat_id=m.id, year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Edit</a>
-                            {% if m.recurrence_type == "hijri" %}
-                              <a class="copy-btn"
-                                 href="{{ url_for('move_miqaat_date_form', miqaat_id=m.id, hijri_year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Move Date</a>
-                            {% endif %}
-                            <form method="post" action="{{ url_for('remove_hosted_miqaat', doc_id=m.id) }}" class="copy-form"
-                                  onsubmit="return confirm('Remove this hosted miqaat?');">
-                              <input type="hidden" name="year" value="{{ hijri_year }}">
-                              <input type="hidden" name="priority" value="{{ priority if priority is not none else '' }}">
-                              <input type="hidden" name="city_id" value="{{ city.id if city else '' }}">
-                              <button type="submit" class="remove-btn">Remove</button>
-                            </form>
-                          </div>
-                        {% elif m.id in copied_ids %}
-                          <span class="already-copied">Already copied to {{ priority_names.get(hosted_priority_id, "ASChicago Hosted") }}</span>
-                        {% else %}
-                          <form method="post" action="{{ url_for('copy_miqaat_to_hosted', doc_id=m.id) }}" class="copy-form">
-                            <input type="hidden" name="year" value="{{ hijri_year }}">
-                            <input type="hidden" name="priority" value="{{ priority if priority is not none else '' }}">
-                            <input type="hidden" name="city_id" value="{{ city.id if city else '' }}">
-                            <button type="submit" class="copy-btn">Copy to {{ priority_names.get(hosted_priority_id, "ASChicago Hosted") }}</button>
-                          </form>
-                        {% endif %}
-                      </li>
-                    {% endif %}
-                  {% endfor %}
-                </ul>
-              </td>
-              <td class="niyaz-cell">
-                <ul>
-                  {% for m in entry.miqaats %}
-                    <li>
-                      {% if m.kind != "personal" and m.priority_id == hosted_priority_id %}
-                        {% set niyaz_key = m.id ~ "__" ~ entry.gregorian_date %}
-                        {% set summary = niyaz_summaries.get(niyaz_key) %}
-                        {% if summary %}
-                          <div class="niyaz-summary">
-                            <div class="niyaz-host-name">{{ summary.host_name }}</div>
-                            <div class="niyaz-total">${{ "%.2f"|format(summary.total_cost) }}{% if summary.thals %} &middot; {{ summary.thals }} thals{% endif %}</div>
-                          </div>
-                          <div class="niyaz-actions">
-                            <a class="niyaz-btn has-niyaz"
-                               href="{{ url_for('niyaz_form', miqaat_id=m.id, gregorian_date=entry.gregorian_date, year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Edit</a>
-                            <a class="niyaz-btn"
-                               href="{{ url_for('niyaz_invoice', miqaat_id=m.id, gregorian_date=entry.gregorian_date, year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Invoice</a>
-                            <form method="post" action="{{ url_for('delete_niyaz', miqaat_id=m.id, gregorian_date=entry.gregorian_date) }}" class="niyaz-delete-form"
-                                  onsubmit="return confirm('Delete this Niyaz record? This cannot be undone.');">
-                              <input type="hidden" name="year" value="{{ hijri_year }}">
-                              <input type="hidden" name="priority" value="{{ priority if priority is not none else '' }}">
-                              <input type="hidden" name="city_id" value="{{ city.id if city else '' }}">
-                              <button type="submit" class="niyaz-btn niyaz-delete-btn">Delete</button>
-                            </form>
-                          </div>
-                        {% else %}
-                          {% if m.recurrence_type == "weekly" and m.default_thals %}
-                            <div class="niyaz-summary">
-                              <div class="niyaz-total">~{{ m.default_thals }} thals <span class="bulk-edit-default-note">(default)</span></div>
-                            </div>
-                          {% endif %}
-                          <a class="niyaz-btn"
-                             href="{{ url_for('niyaz_form', miqaat_id=m.id, gregorian_date=entry.gregorian_date, year=hijri_year, priority=(priority if priority is not none else ''), city_id=(city.id if city else '')) }}">Add Niyaz Details</a>
-                        {% endif %}
-                      {% else %}
-                        <span class="niyaz-na">&mdash;</span>
-                      {% endif %}
-                    </li>
-                  {% endfor %}
-                </ul>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% endmacro %}
+    <section class="card" aria-labelledby="next-h">
+      <p class="card-title" id="next-h">Coming up</p>
+      <ul class="next-list">
+        {% for e in next_up %}
+          <li>
+            <div>
+              {% for m in e.miqaats[:2] %}<div><b>{{ m.title }}</b>{% if m.phase == 'night' %} <span class="muted small">(night)</span>{% endif %}</div>{% endfor %}
+              {% if e.miqaats|length > 2 %}<div class="muted small">+{{ e.miqaats|length - 2 }} more</div>{% endif %}
+            </div>
+            <div class="next-when">
+              <span class="pill">{% if e.days_away == 1 %}Tomorrow{% else %}in {{ e.days_away }} days{% endif %}</span><br>
+              {{ e.day_name[:3] }} {{ e.gregorian_date }}<br>{{ e.hijri_date.day }} {{ e.hijri_date.month_name_short }}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
 
-    {% if past_entries %}
-      <details class="previous-dates">
-        <summary>Previous dates ({{ past_entries|length }})</summary>
-        {{ miqaat_table(past_entries) }}
-      </details>
-    {% endif %}
+  <section class="card">
+    {{ city_picker(city) }}
+    {% if not city %}<p class="muted small" style="margin:8px 0 0">Pick your city to see sunrise and sunset beside every date.</p>{% endif %}
+  </section>
 
-    {% if upcoming_entries %}
-      {{ miqaat_table(upcoming_entries) }}
-    {% else %}
-      <p class="none">No upcoming miqaats found for {{ hijri_year }}H{% if priority %} at priority {{ priority }}{% endif %}.</p>
-    {% endif %}
+  <h1 style="margin-top:24px">Miqaats {{ hijri_year }}H</h1>
+  <div class="filters">
+    {% set base = {'year': hijri_year} %}
+    <a class="chip {{ 'active' if priority == '1' }}" href="{{ url_for('index', year=hijri_year, priority='1') }}">Miqats</a>
+    <a class="chip {{ 'active' if priority == '2' }}" href="{{ url_for('index', year=hijri_year, priority='2') }}">{{ priority_names.get('2', 'Priority 2') }}</a>
+    <a class="chip {{ 'active' if priority == '3' }}" href="{{ url_for('index', year=hijri_year, priority='3') }}">{{ priority_names.get('3', 'Priority 3') }}</a>
+    <a class="chip {{ 'active' if priority is none }}" href="{{ url_for('index', year=hijri_year, priority='') }}">All</a>
+    <div class="year-nav">
+      <a class="chip" href="{{ url_for('index', year=hijri_year - 1, priority=priority or '') }}" aria-label="Previous year">‹</a>
+      <strong>{{ hijri_year }}H</strong>
+      <a class="chip" href="{{ url_for('index', year=hijri_year + 1, priority=priority or '') }}" aria-label="Next year">›</a>
+    </div>
+  </div>
 
-    <footer>
-      Data ported from <a href="https://github.com/mygulamali/mumineen_calendar_js" target="_blank" rel="noopener">mumineen_calendar_js</a> (MIT).
-      City search from <a href="https://github.com/yaph/geonamescache" target="_blank" rel="noopener">geonamescache</a>; sunrise/sunset computed with <a href="https://github.com/sffjunkie/astral" target="_blank" rel="noopener">astral</a> &mdash; both offline, no external API calls.
-      <br>
-      JSON API: <code>/api/miqats/today</code>, <code>/api/miqats/YYYY-MM-DD</code> (Gregorian date), <code>/api/miqats/year/YYYY</code> (Hijri year) &mdash; all accept <code>?priority=1|2|3&amp;city_id=</code>. City search: <code>/api/cities?q=</code>. CSV export: <code>/download.csv?year=&amp;priority=&amp;city_id=</code>.
-    </footer>
+  {% if past_entries %}
+    <details class="previous" {{ 'open' if not upcoming_entries }}>
+      <summary>Earlier this year ({{ past_entries|length }} days)</summary>
+      {{ day_rows(past_entries, today_iso) }}
+    </details>
+  {% endif %}
+  {% if upcoming_entries %}
+    {{ day_rows(upcoming_entries, today_iso) }}
+  {% elif not past_entries %}
+    <p class="muted">No miqaats found for {{ hijri_year }}H with this filter.</p>
+  {% endif %}
+
+  {% if sponsors_list %}
+    <h2>Brought to you by</h2>
+    {{ sponsor_cards(sponsors_list, chat_enabled) }}
+  {% endif %}
 {% endblock %}
 
 {% block scripts %}
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ url_for('static', filename='city.js') }}"></script>
 {% endblock %}

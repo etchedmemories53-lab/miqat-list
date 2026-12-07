@@ -1,0 +1,59 @@
+{% macro miqaat_items(items, show_priority=true) %}
+  <ul class="miqaat-list">
+    {% for m in items %}
+      <li class="miqaat p{{ m.priority_id }}">
+        <span class="title">{{ m.title }}</span>
+        {% if m.phase == 'night' %}<span class="tag">· night</span>{% endif %}
+        {% if m.description %}<span class="desc">{{ m.description }}</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+
+{% macro day_rows(rows, today_iso) %}
+  {% for e in rows %}
+    {% set g = e.gregorian_date %}
+    <div class="day {{ 'today' if g == today_iso }}" id="d-{{ g }}">
+      <div class="day-date">
+        <div class="d">{{ e.hijri_date.day }}</div>
+        <div class="m">{{ e.hijri_date.month_name_short }}</div>
+      </div>
+      <div>
+        <div class="day-meta">
+          <span>{{ e.day_name }}, {{ g[8:10]|int }} {{ ['', 'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][g[5:7]|int] }} {{ g[0:4] }}</span>
+          {% if e.sun %}<span>☀ {{ e.sun.sunrise or '—' }} · ☾ {{ e.sun.sunset or '—' }}</span>{% endif %}
+        </div>
+        {{ miqaat_items(e.miqaats) }}
+      </div>
+    </div>
+  {% endfor %}
+{% endmacro %}
+
+{% macro city_picker(city) %}
+  <div class="city-box" data-city-picker>
+    <input type="text" id="city-search" autocomplete="off" placeholder="Search your city for sunrise / sunset"
+           value="{{ (city.name ~ ', ' ~ city.country_name) if city else '' }}" aria-label="City">
+    <button type="button" class="btn ghost" id="city-locate" title="Use my location">📍 Near me</button>
+    {% if city %}<a class="btn ghost" href="?city_id=" title="Forget city">✕</a>{% endif %}
+    <div id="city-results" class="city-results" hidden></div>
+  </div>
+{% endmacro %}
+
+{% macro sponsor_cards(sponsors_list, chat_enabled) %}
+  <div class="sponsors-strip">
+    {% for s in sponsors_list %}
+      <div class="card sponsor-card">
+        {% if s.logo %}<img src="{{ url_for('static', filename=s.logo) }}" alt="{{ s.name }} logo" loading="lazy">{% endif %}
+        <div>
+          <div class="role">{{ s.role }}</div>
+          <div class="name">{{ s.name }}</div>
+          {% if s.tagline %}<div class="tagline">{{ s.tagline }}</div>{% endif %}
+          <div class="sponsor-actions">
+            {% if s.website_url %}<a class="btn secondary" href="{{ s.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
+            {% if s.chat_enabled %}<a class="btn" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Ask us anything</a>{% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
