@@ -176,6 +176,7 @@ def index():
         upcoming_entries=[e for e in entries if e["gregorian_date"] >= today_iso],
         today_iso=today_iso,
         is_current_year=hijri_year == today_h.year,
+        today_hijri_year=today_h.year,
     ))
     return _remember_city(resp)
 
@@ -237,6 +238,34 @@ def manifest():
     resp = jsonify(data)
     resp.mimetype = "application/manifest+json"
     return resp
+
+
+@app.get("/download.csv")
+def download_csv():
+    """The Home list (same filters) as a spreadsheet."""
+    import csv
+    import io
+
+    today_h = HijriDate.from_gregorian(date.today())
+    hijri_year = request.args.get("year", type=int) or today_h.year
+    if not 1 <= hijri_year <= 2000:
+        abort(400)
+    raw = request.args.get("priority")
+    priority = "1" if raw is None else _parse_priority(raw)
+    city = _city()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    head = ["Gregorian Date", "Day", "Hijri Date"] + (["Sunrise", "Sunset"] if city else []) + ["Miqaat", "Description", "Phase", "Priority"]
+    w.writerow(head)
+    for e in _year_payload(hijri_year, priority, city):
+        h = e["hijri_date"]
+        for m in e["miqaats"]:
+            w.writerow([e["gregorian_date"], e["day_name"], f"{h['day']} {h['month_name']} {h['year']}H"]
+                       + ([e["sun"]["sunrise"], e["sun"]["sunset"]] if city else [])
+                       + [m["title"], m["description"] or "", m["phase"], f"{m['priority_id']} - {m['priority_name']}"])
+    name = f"miqaats-{hijri_year}H" + (f"-p{priority}" if priority else "") + (f"-{city['name'].replace(' ', '_')}" if city else "")
+    return app.response_class(buf.getvalue(), mimetype="text/csv",
+                              headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
 
 @app.get("/healthz")

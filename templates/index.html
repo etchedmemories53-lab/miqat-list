@@ -41,24 +41,34 @@
     </section>
   </div>
 
-  <section class="card">
-    {{ city_picker(city) }}
-    {% if not city %}<p class="muted small" style="margin:8px 0 0">Pick your city to see sunrise and sunset beside every date.</p>{% endif %}
-  </section>
-
-  <h1 style="margin-top:24px">Miqaats {{ hijri_year }}H</h1>
-  <div class="filters">
-    {% set base = {'year': hijri_year} %}
-    <a class="chip {{ 'active' if priority == '1' }}" href="{{ url_for('index', year=hijri_year, priority='1') }}">Miqats</a>
-    <a class="chip {{ 'active' if priority == '2' }}" href="{{ url_for('index', year=hijri_year, priority='2') }}">{{ priority_names.get('2', 'Priority 2') }}</a>
-    <a class="chip {{ 'active' if priority == '3' }}" href="{{ url_for('index', year=hijri_year, priority='3') }}">{{ priority_names.get('3', 'Priority 3') }}</a>
-    <a class="chip {{ 'active' if priority is none }}" href="{{ url_for('index', year=hijri_year, priority='') }}">All</a>
-    <div class="year-nav">
-      <a class="chip" href="{{ url_for('index', year=hijri_year - 1, priority=priority or '') }}" aria-label="Previous year">‹</a>
-      <strong>{{ hijri_year }}H</strong>
-      <a class="chip" href="{{ url_for('index', year=hijri_year + 1, priority=priority or '') }}" aria-label="Next year">›</a>
+  <h1 style="margin-top:24px" id="list">Miqaats {{ hijri_year }}H</h1>
+  {% set p = priority if priority is not none else '' %}
+  {% set cid = city.id if city else '' %}
+  <form method="get" action="{{ url_for('index') }}#list" class="card filter-form" data-filter-form>
+    <label class="f-year">Hijri Year
+      <input type="number" name="year" value="{{ hijri_year }}" min="1" max="2000" inputmode="numeric">
+    </label>
+    <label class="f-priority">Priority
+      <select name="priority">
+        <option value="" {{ 'selected' if priority is none }}>All</option>
+        {% for pid in ['1', '2', '3'] %}
+          <option value="{{ pid }}" {{ 'selected' if priority == pid }}>{{ pid }} — {{ priority_names.get(pid, pid) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="f-city">
+      <span class="f-label">City</span>
+      {{ city_picker(city, in_form=true) }}
     </div>
-  </div>
+    <button class="btn f-go" type="submit">Go</button>
+    <div class="f-links">
+      <a href="{{ url_for('index', year=hijri_year - 1, priority=p, city_id=cid) }}#list">← {{ hijri_year - 1 }}H</a>
+      <a href="{{ url_for('index', year=hijri_year + 1, priority=p, city_id=cid) }}#list">{{ hijri_year + 1 }}H →</a>
+      {% if priority != '1' or hijri_year != today_hijri_year %}<a href="{{ url_for('index', city_id=cid) }}#list">Clear filters</a>{% endif %}
+      <a href="{{ url_for('download_csv', year=hijri_year, priority=p, city_id=cid) }}">⇩ Download CSV</a>
+    </div>
+    {% if not city %}<p class="muted small f-hint">Pick your city to see sunrise and sunset beside every date.</p>{% endif %}
+  </form>
 
   {% if past_entries %}
     <details class="previous" {{ 'open' if not upcoming_entries }}>

@@ -29,12 +29,13 @@
   {% endfor %}
 {% endmacro %}
 
-{% macro city_picker(city) %}
+{% macro city_picker(city, in_form=false) %}
   <div class="city-box" data-city-picker>
+    {% if in_form %}<input type="hidden" name="city_id" id="city-id" value="{{ city.id if city else '' }}">{% endif %}
     <input type="text" id="city-search" autocomplete="off" placeholder="Search your city for sunrise / sunset"
            value="{{ (city.name ~ ', ' ~ city.country_name) if city else '' }}" aria-label="City">
     <button type="button" class="btn ghost" id="city-locate" title="Use my location">📍 Near me</button>
-    {% if city %}<a class="btn ghost" href="?city_id=" title="Forget city">✕</a>{% endif %}
+    {% if city %}<button type="button" class="btn ghost" id="city-clear" title="Forget city">✕</button>{% endif %}
     <div id="city-results" class="city-results" hidden></div>
   </div>
 {% endmacro %}

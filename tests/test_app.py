@@ -206,3 +206,16 @@ def test_clean_messages_validation():
         ai.clean_messages([{"role": "user", "text": "hi"}, {"role": "assistant", "text": "hello"}])
     msgs = ai.clean_messages([{"role": "assistant", "text": "greeting"}, {"role": "user", "text": "x" * 5000}])
     assert len(msgs) == 1 and len(msgs[0]["text"]) == ai.MAX_MESSAGE_CHARS
+
+
+def test_home_filters_and_csv(client):
+    html = client.get("/?year=1440&priority=3&city_id=1275339").get_data(as_text=True)
+    assert 'name="year" value="1440"' in html and 'value="3" selected' in html and "Mumbai" in html
+    assert 'name="city_id" id="city-id" value="1275339"' in html
+    r = client.get("/download.csv?year=1446&priority=1&city_id=1275339")
+    assert r.status_code == 200 and r.mimetype == "text/csv"
+    rows = r.get_data(as_text=True).splitlines()
+    assert rows[0].startswith("Gregorian Date,Day,Hijri Date,Sunrise,Sunset,Miqaat")
+    assert len(rows) > 50 and all(",1 - " in row for row in rows[1:])
+    assert "miqaats-1446H-p1-Mumbai.csv" in r.headers["Content-Disposition"]
+    assert client.get("/download.csv?year=99999").status_code == 400

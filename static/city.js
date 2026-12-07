@@ -6,11 +6,23 @@
   var locate = document.getElementById("city-locate");
   if (!input || !results) return;
 
+  var hidden = document.getElementById("city-id");
+  var clearBtn = document.getElementById("city-clear");
+
+  // Inside the filter form: fill the hidden field and submit (keeps year +
+  // priority). Elsewhere: reload the current page with ?city_id=.
   function choose(id) {
+    if (hidden && hidden.form) {
+      hidden.value = id;
+      hidden.form.submit();
+      return;
+    }
     var url = new URL(window.location.href);
     url.searchParams.set("city_id", id);
     window.location.href = url.toString();
   }
+
+  if (clearBtn) clearBtn.addEventListener("click", function () { choose(""); });
 
   function clear() { results.innerHTML = ""; results.hidden = true; }
 
@@ -41,6 +53,12 @@
 
   document.addEventListener("click", function (e) {
     if (e.target !== input && !results.contains(e.target)) clear();
+  });
+
+  input.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var first = results.querySelector(".city-option");
+    if (first && !results.hidden) { e.preventDefault(); first.click(); }
   });
 
   if (locate) {

@@ -317,3 +317,21 @@ table.data th { color: var(--muted); font-weight: 600; }
   .sp-name { font-size: 13px; }
   .sponsor-pop { left: var(--sp-sm); right: var(--sp-sm); }
 }
+
+/* Home filter row: Hijri Year · Priority · City · Go */
+.filter-form { display: grid; gap: var(--sp-md); grid-template-columns: 1fr 1fr; align-items: end; }
+.filter-form label { margin: 0; }
+.f-label { display: block; font-size: var(--fs-sm); font-weight: 500; margin-bottom: var(--sp-xs); }
+.f-city { grid-column: 1 / -1; }
+.f-go { grid-column: 1 / -1; padding: 11px 16px; }
+.f-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-md) var(--sp-lg); font-size: var(--fs-sm); }
+.f-links a { text-decoration: none; }
+.f-hint { grid-column: 1 / -1; margin: 0; }
+@media (min-width: 720px) {
+  .filter-form { grid-template-columns: 7rem 13rem 1fr auto; }
+  .f-city { grid-column: auto; }
+  .f-go { grid-column: auto; }
+}
+
+/* jump-to-list lands below the pinned menu + sponsor bar */
+#list { scroll-margin-top: 150px; }
