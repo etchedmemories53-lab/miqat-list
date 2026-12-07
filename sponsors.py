@@ -42,7 +42,8 @@ EDITABLE_FIELDS = (
 )
 
 _lock = threading.Lock()
-_cache: dict = {"at": 0.0, "list": []}
+_cache: dict = {"at": None,  # None = never loaded (monotonic() can start near 0 in a fresh container)
+          "list": []}
 
 
 def _now():
@@ -51,12 +52,12 @@ def _now():
 
 def invalidate() -> None:
     with _lock:
-        _cache["at"] = 0.0
+        _cache["at"] = None
 
 
 def all_sponsors(include_inactive: bool = False) -> list[dict]:
     with _lock:
-        if time.monotonic() - _cache["at"] > CACHE_TTL:
+        if _cache["at"] is None or time.monotonic() - _cache["at"] > CACHE_TTL:
             rows = [{**d.to_dict(), "id": d.id} for d in db.client().collection(db.SPONSORS).stream()]
             rows.sort(key=lambda s: (s.get("order", 99), s.get("name", "")))
             _cache["list"] = rows

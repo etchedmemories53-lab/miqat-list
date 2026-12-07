@@ -33,12 +33,13 @@ from hijri import MONTH_NAMES, HijriDate, days_in_month
 CACHE_TTL = 300  # seconds
 
 _lock = threading.Lock()
-_cache: dict = {"at": 0.0, "rows": [], "priorities": {}}
+_cache: dict = {"at": None,  # None = never loaded (monotonic() can start near 0 in a fresh container)
+          "rows": [], "priorities": {}}
 
 
 def invalidate() -> None:
     with _lock:
-        _cache["at"] = 0.0
+        _cache["at"] = None
 
 
 def _load() -> None:
@@ -64,7 +65,7 @@ def _load() -> None:
 
 def _ensure() -> None:
     with _lock:
-        if time.monotonic() - _cache["at"] > CACHE_TTL:
+        if _cache["at"] is None or time.monotonic() - _cache["at"] > CACHE_TTL:
             _load()
 
 

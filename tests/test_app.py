@@ -240,3 +240,12 @@ def test_busy_model_retries_then_falls_back(monkeypatch):
     out = ai.ask_miqat([{"role": "user", "text": "hi"}])
     assert out["reply"] == "ok from fallback" and out["model"] == ai.MODELS[1]
     assert seen == [ai.MODELS[0], ai.MODELS[0], ai.MODELS[1]]
+
+
+def test_cache_loads_on_fresh_container_clock(monkeypatch):
+    """Cloud Run sandboxes start with time.monotonic() near 0; the first read must still hit Firestore."""
+    monkeypatch.setattr(miqaats.time, "monotonic", lambda: 1.0)
+    monkeypatch.setattr(sponsors.time, "monotonic", lambda: 1.0)
+    miqaats.invalidate()
+    sponsors.invalidate()
+    assert miqaats.all_rows() and sponsors.all_sponsors()

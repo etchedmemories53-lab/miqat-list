@@ -34,7 +34,7 @@ MAX_MESSAGE_CHARS = 1500
 MAX_TOOL_STEPS = 6
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 # Tried in order when the main model is busy (503 "high demand" / 429).
-FALLBACK_MODELS = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-flash-latest,gemini-2.5-flash").split(",") if m.strip()]
+FALLBACK_MODELS = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-flash-latest").split(",") if m.strip()]
 MODELS = [MODEL] + [m for m in FALLBACK_MODELS if m != MODEL]
 
 FEATURE_MIQAT = "Ask about Miqat"
