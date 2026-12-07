@@ -261,3 +261,21 @@ def test_contact_buttons_show_when_filled(client):
         assert "wa.me/16305550100" in client.get("/").get_data(as_text=True)  # top-bar popover too
     finally:
         sponsors.update("colorful-smiles", {"email": "", "whatsapp": ""})
+
+
+def test_showcase_products_admin_page_and_chat_knowledge(client):
+    sid = "etched-memories"
+    sponsors.add_product(sid, {"name": "Test Plaque", "price": "$30.00", "image_url": "https://example.com/p.png",
+                               "url": "https://example.com/plaque", "note": "engraved"})
+    try:
+        html = client.get(f"/sponsors/{sid}").get_data(as_text=True)
+        assert "Sample products" in html and "Test Plaque" in html and "https://example.com/p.png" in html
+        assert "Test Plaque: $30.00" in sponsors.knowledge_text(sid)
+        with pytest.raises(ValueError):
+            sponsors.add_product(sid, {"name": "Bad", "url": "javascript:alert(1)"})
+        client.get("/login")
+        assert "Showcase products" in client.get(f"/admin/sponsors/{sid}").get_data(as_text=True)
+    finally:
+        for p in sponsors._products(sid):
+            sponsors.delete_product(sid, p["id"])
+    assert "Sample products" not in client.get(f"/sponsors/{sid}").get_data(as_text=True)

@@ -60,6 +60,46 @@
     </section>
   </div>
 
+  <h2 id="products">Showcase products</h2>
+  <p class="muted small">Shown as cards on the {{ s.name }} page, in this order, and added to the chat's knowledge. Use image and product links from the website (right-click the photo → Copy image address).</p>
+  {% for p in s.products or [] %}
+    <form method="post" action="{{ url_for('admin.product_update', sponsor_id=s.id, product_id=p.id) }}" class="card product-edit">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if p.image_url %}<img src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<div class="product-noimg"></div>{% endif %}
+      <div>
+        <div class="row">
+          <label>Name <input type="text" name="name" value="{{ p.name }}" required></label>
+          <label>Price <input type="text" name="price" value="{{ p.price or '' }}" placeholder="$15.00"></label>
+        </div>
+        <div class="row">
+          <label>Image URL <input type="url" name="image_url" value="{{ p.image_url or '' }}"></label>
+          <label>Product link <input type="url" name="url" value="{{ p.url or '' }}"></label>
+        </div>
+        <label>Short note <input type="text" name="note" value="{{ p.note or '' }}" placeholder="e.g. 5 colours · engraved names"></label>
+        <div class="sponsor-actions">
+          <button class="btn" type="submit" name="action" value="save">Save</button>
+          {% if not loop.first %}<button class="btn ghost" type="submit" name="action" value="up" formnovalidate>↑</button>{% endif %}
+          {% if not loop.last %}<button class="btn ghost" type="submit" name="action" value="down" formnovalidate>↓</button>{% endif %}
+          <button class="btn danger" type="submit" name="action" value="delete" formnovalidate onclick="return confirm('Remove this product?')">Remove</button>
+        </div>
+      </div>
+    </form>
+  {% endfor %}
+  <form method="post" action="{{ url_for('admin.product_add', sponsor_id=s.id) }}" class="card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h3>Add a product</h3>
+    <div class="row">
+      <label>Name <input type="text" name="name" required></label>
+      <label>Price <input type="text" name="price" placeholder="$15.00"></label>
+    </div>
+    <div class="row">
+      <label>Image URL <input type="url" name="image_url" placeholder="https://…"></label>
+      <label>Product link <input type="url" name="url" placeholder="https://…"></label>
+    </div>
+    <label>Short note <input type="text" name="note"></label>
+    <button class="btn" type="submit">Add product</button>
+  </form>
+
   <h2>Details</h2>
   <form method="post" action="{{ url_for('admin.sponsor_save', sponsor_id=s.id) }}" class="card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

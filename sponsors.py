@@ -85,6 +85,7 @@ def public_view(s: dict) -> dict:
         "whatsapp": s.get("whatsapp"),
         "greeting": s.get("greeting") or f"Salaam! Ask me anything about {s.get('name')}.",
         "chat_enabled": bool(s.get("chat_enabled", True)),
+        "products": [{k: p.get(k) for k in PRODUCT_FIELDS} for p in s.get("products") or []],
     }
 
 
@@ -97,6 +98,94 @@ def update(sponsor_id: str, fields: dict) -> None:
         clean["order"] = int(fields["order"] or 0)
     db.client().collection(db.SPONSORS).document(sponsor_id).set(clean, merge=True)
     invalidate()
+
+
+# ---------------------------------------------------------------- showcase products
+# A short list kept on the sponsor document itself (sponsors/{id}.products),
+# shown as cards on the sponsor page and added to that sponsor's chat
+# knowledge. Images are linked (e.g. from the sponsor's own website), not stored.
+
+PRODUCT_FIELDS = ("id", "name", "price", "image_url", "url", "note")
+MAX_PRODUCTS = 24
+
+
+def _clean_url(value: str | None) -> str:
+    value = (value or "").strip()
+    if value and not value.lower().startswith(("https://", "http://")):
+        raise ValueError("Links and image addresses must start with https://")
+    return value
+
+
+def _clean_product(fields: dict) -> dict:
+    name = (fields.get("name") or "").strip()
+    if not name:
+        raise ValueError("A product needs a name.")
+    return {
+        "name": name[:120],
+        "price": (fields.get("price") or "").strip()[:40],
+        "image_url": _clean_url(fields.get("image_url")),
+        "url": _clean_url(fields.get("url")),
+        "note": (fields.get("note") or "").strip()[:200],
+    }
+
+
+def _save_products(sponsor_id: str, products: list[dict]) -> None:
+    db.client().collection(db.SPONSORS).document(sponsor_id).set({"products": products}, merge=True)
+    invalidate()
+    _knowledge_cache.pop(sponsor_id, None)
+
+
+def _products(sponsor_id: str) -> list[dict]:
+    doc = db.client().collection(db.SPONSORS).document(sponsor_id).get()
+    return list((doc.to_dict() or {}).get("products") or [])
+
+
+def add_product(sponsor_id: str, fields: dict) -> None:
+    products = _products(sponsor_id)
+    if len(products) >= MAX_PRODUCTS:
+        raise ValueError(f"Up to {MAX_PRODUCTS} products - remove one first.")
+    import secrets
+    products.append({"id": secrets.token_hex(4), **_clean_product(fields)})
+    _save_products(sponsor_id, products)
+
+
+def update_product(sponsor_id: str, product_id: str, fields: dict) -> None:
+    products = _products(sponsor_id)
+    for i, p in enumerate(products):
+        if p.get("id") == product_id:
+            products[i] = {"id": product_id, **_clean_product(fields)}
+            _save_products(sponsor_id, products)
+            return
+    raise ValueError("That product no longer exists.")
+
+
+def delete_product(sponsor_id: str, product_id: str) -> None:
+    _save_products(sponsor_id, [p for p in _products(sponsor_id) if p.get("id") != product_id])
+
+
+def move_product(sponsor_id: str, product_id: str, step: int) -> None:
+    products = _products(sponsor_id)
+    i = next((n for n, p in enumerate(products) if p.get("id") == product_id), None)
+    j = None if i is None else i + step
+    if i is not None and 0 <= j < len(products):
+        products[i], products[j] = products[j], products[i]
+        _save_products(sponsor_id, products)
+
+
+def products_text(s: dict) -> str:
+    rows = []
+    for p in s.get("products") or []:
+        line = f"- {p.get('name')}"
+        if p.get("price"):
+            line += f": {p['price']}"
+        if p.get("note"):
+            line += f" ({p['note']})"
+        if p.get("url"):
+            line += f" - {p['url']}"
+        rows.append(line)
+    if not rows:
+        return ""
+    return "### Products shown on the sponsor page\n" + "\n".join(rows)
 
 
 # ---------------------------------------------------------------- knowledge
@@ -119,7 +208,11 @@ def knowledge_text(sponsor_id: str) -> str:
     hit = _knowledge_cache.get(sponsor_id)
     if hit and time.monotonic() - hit[0] < CACHE_TTL:
         return hit[1]
-    parts = [f"### {k.get('title') or 'Notes'}\n{k.get('text', '').strip()}" for k in list_knowledge(sponsor_id)]
+    parts = []
+    showcase = products_text(get(sponsor_id, include_inactive=True) or {})
+    if showcase:
+        parts.append(showcase)
+    parts += [f"### {k.get('title') or 'Notes'}\n{k.get('text', '').strip()}" for k in list_knowledge(sponsor_id)]
     text = "\n\n".join(p for p in parts if p.strip())
     _knowledge_cache[sponsor_id] = (time.monotonic(), text)
     return text

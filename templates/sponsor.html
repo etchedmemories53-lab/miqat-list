@@ -18,6 +18,24 @@
     </div>
   </section>
 
+  {% if sponsor.products %}
+    <h2 id="products">Sample products</h2>
+    <div class="product-grid">
+      {% for p in sponsor.products %}
+        {% set tag = 'a' if p.url else 'div' %}
+        <{{ tag }} class="product-card"{% if p.url %} href="{{ p.url }}" target="_blank" rel="noopener"{% endif %}>
+          <div class="product-img">{% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% endif %}</div>
+          <div class="product-body">
+            <div class="product-name">{{ p.name }}</div>
+            {% if p.note %}<div class="small muted">{{ p.note }}</div>{% endif %}
+            {% if p.price %}<div class="product-price">{{ p.price }}</div>{% endif %}
+          </div>
+        </{{ tag }}>
+      {% endfor %}
+    </div>
+    {% if sponsor.website_url %}<p><a href="{{ sponsor.website_url }}" target="_blank" rel="noopener">See everything on {{ sponsor.website_url|replace('https://','')|replace('www.','')|trim('/') }} →</a></p>{% endif %}
+  {% endif %}
+
   {% if sponsor.chat_enabled %}
     <h2 id="chat">Ask us anything</h2>
     <div class="chat" data-chat data-endpoint="{{ url_for('api_sponsor_chat', sponsor_id=sponsor.id) }}" data-store="sponsor-{{ sponsor.id }}">
