@@ -19,12 +19,13 @@
   </section>
 
   {% if sponsor.products %}
-    <h2 id="products">Sample products</h2>
+    <h2 id="products">What we offer</h2>
     <div class="product-grid">
       {% for p in sponsor.products %}
         {% set tag = 'a' if p.url else 'div' %}
         <{{ tag }} class="product-card"{% if p.url %} href="{{ p.url }}" target="_blank" rel="noopener"{% endif %}>
-          <div class="product-img">{% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% endif %}</div>
+          {% if p.image_url %}<div class="product-img"><img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy"></div>
+          {% else %}<div class="product-img placeholder" aria-hidden="true">{{ p.icon or '✨' }}</div>{% endif %}
           <div class="product-body">
             <div class="product-name">{{ p.name }}</div>
             {% if p.note %}<div class="small muted">{{ p.note }}</div>{% endif %}

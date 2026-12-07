@@ -75,7 +75,10 @@
           <label>Image URL <input type="url" name="image_url" value="{{ p.image_url or '' }}"></label>
           <label>Product link <input type="url" name="url" value="{{ p.url or '' }}"></label>
         </div>
-        <label>Short note <input type="text" name="note" value="{{ p.note or '' }}" placeholder="e.g. 5 colours · engraved names"></label>
+        <div class="row">
+          <label>Short note <input type="text" name="note" value="{{ p.note or '' }}" placeholder="e.g. 5 colours · engraved names"></label>
+          <label style="max-width:9rem">Icon if no photo <input type="text" name="icon" value="{{ p.icon or '' }}" placeholder="🎨" maxlength="4"></label>
+        </div>
         <div class="sponsor-actions">
           <button class="btn" type="submit" name="action" value="save">Save</button>
           {% if not loop.first %}<button class="btn ghost" type="submit" name="action" value="up" formnovalidate>↑</button>{% endif %}
@@ -96,7 +99,10 @@
       <label>Image URL <input type="url" name="image_url" placeholder="https://…"></label>
       <label>Product link <input type="url" name="url" placeholder="https://…"></label>
     </div>
-    <label>Short note <input type="text" name="note"></label>
+    <div class="row">
+      <label>Short note <input type="text" name="note"></label>
+      <label style="max-width:9rem">Icon if no photo <input type="text" name="icon" placeholder="🎨" maxlength="4"></label>
+    </div>
     <button class="btn" type="submit">Add product</button>
   </form>
 

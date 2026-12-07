@@ -105,14 +105,14 @@ def update(sponsor_id: str, fields: dict) -> None:
 # shown as cards on the sponsor page and added to that sponsor's chat
 # knowledge. Images are linked (e.g. from the sponsor's own website), not stored.
 
-PRODUCT_FIELDS = ("id", "name", "price", "image_url", "url", "note")
+PRODUCT_FIELDS = ("id", "name", "price", "image_url", "url", "note", "icon")
 MAX_PRODUCTS = 24
 
 
 def _clean_url(value: str | None) -> str:
     value = (value or "").strip()
-    if value and not value.lower().startswith(("https://", "http://")):
-        raise ValueError("Links and image addresses must start with https://")
+    if value and not value.lower().startswith(("https://", "http://", "/static/")):
+        raise ValueError("Links and image addresses must start with https:// (or /static/ for this app's own images)")
     return value
 
 
@@ -126,6 +126,7 @@ def _clean_product(fields: dict) -> dict:
         "image_url": _clean_url(fields.get("image_url")),
         "url": _clean_url(fields.get("url")),
         "note": (fields.get("note") or "").strip()[:200],
+        "icon": (fields.get("icon") or "").strip()[:4],  # emoji shown when there's no photo
     }
 
 

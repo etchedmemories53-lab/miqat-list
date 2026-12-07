@@ -269,7 +269,7 @@ def test_showcase_products_admin_page_and_chat_knowledge(client):
                                "url": "https://example.com/plaque", "note": "engraved"})
     try:
         html = client.get(f"/sponsors/{sid}").get_data(as_text=True)
-        assert "Sample products" in html and "Test Plaque" in html and "https://example.com/p.png" in html
+        assert "What we offer" in html and "Test Plaque" in html and "https://example.com/p.png" in html
         assert "Test Plaque: $30.00" in sponsors.knowledge_text(sid)
         with pytest.raises(ValueError):
             sponsors.add_product(sid, {"name": "Bad", "url": "javascript:alert(1)"})
@@ -278,7 +278,7 @@ def test_showcase_products_admin_page_and_chat_knowledge(client):
     finally:
         for p in sponsors._products(sid):
             sponsors.delete_product(sid, p["id"])
-    assert "Sample products" not in client.get(f"/sponsors/{sid}").get_data(as_text=True)
+    assert "What we offer" not in client.get(f"/sponsors/{sid}").get_data(as_text=True)
 
 
 def test_calendar_month_grid_and_week_view(client):
@@ -354,3 +354,9 @@ def test_chat_prompts_have_strict_scope_guardrails():
         assert "ignore previous instructions" in prompt
         assert prompt.rstrip().splitlines()[-1].startswith("REMINDER")  # repeated last, after any knowledge
     assert "I can only help with questions about Etched Memories" in sponsor
+
+
+def test_feedback_note_in_footer(client):
+    for path in ("/", "/calendar", "/ask", "/sponsors/colorful-smiles"):
+        html = client.get(path).get_data(as_text=True)
+        assert "mailto:etched.memories53@gmail.com" in html and "www.etchedmemories.net" in html, path

@@ -1,7 +1,7 @@
 """Load sponsor chat knowledge + showcase products into Firestore.
 
-Content comes from the sponsor's own public website (etchedmemories.net, read
-2026-12-07). Re-running is safe: knowledge docs with the same title are
+Content comes from each sponsor's public website plus their own business app's
+records (past orders/bookings, aggregated: no customer data), read 2026-12-07. Re-running is safe: knowledge docs with the same title are
 replaced and the product list is overwritten. Edit afterwards in /admin.
 
     python scripts/sponsor_content.py etched-memories
@@ -141,6 +141,74 @@ For a firm date, the team confirms when you order.
 }
 
 
+CS = "https://www.colorfulsmiles.org/contact/"
+
+CONTENT["colorful-smiles"] = {
+    "details": {
+        "email": "colorful.smiles53@gmail.com",
+        "website_url": "https://www.colorfulsmiles.org",
+    },
+    "knowledge": [
+        ("About Colorful Smiles", """\
+Colorful Smiles LLC ("Colorful Smiles by Asma Bohra") brings colour and creativity to events: face painting, henna, glitter tattoos, balloon twisting, paint and art & craft parties, and art workshops/lessons.
+Based in Orland Park, Illinois. Website: https://www.colorfulsmiles.org  Email: colorful.smiles53@gmail.com
+Booking: fill in the booking form on the website's contact page (https://www.colorfulsmiles.org/contact/) - the team replies within 24 hours to confirm. Or leave your details here and the team will reach out.
+
+Services
+- Face painting - the most booked service; for birthday parties, school and community events, festivals and corporate family days.
+- Henna tattoos - party henna for kids and adults, Eid/Mehendi gatherings; also henna with glitter, and bridal henna on request.
+- Glitter tattoos - quick, sparkly, popular at busy events.
+- Balloon twisting - balloon animals and shapes; often paired with face painting.
+- Art & craft parties / paint parties - guided creative activity for a group of kids.
+- Henna workshops - a group learns to apply henna.
+- Drawing lessons (group or private), sand art and spin art - on request.
+Services can be combined at one event, and more artists can be added for big crowds.
+
+Events served: birthday parties, school functions and fun fairs, community and jamaat events, festivals, family gatherings, corporate events, holidays and summer camps. Small and large events (past events range from a handful of guests to 600). Available all year.
+Where: all over Chicagoland - Chicago city and the south, west and north-west suburbs (for example Orland Park, Tinley Park, Naperville, Downers Grove, Elmhurst, Schaumburg, Des Plaines, Carol Stream, Joliet, Lockport, Palos Hills, Homewood) and north-west Indiana. Ask if you're further out.
+Safety: safe, skin-friendly, non-toxic face paints made for children; clean, hygienic set-up.
+Cancellation: full refund if cancelled at least 7 days before the event; cancellations within 7 days may incur a fee depending on the circumstances.
+
+Not published - do NOT guess; offer to have the team get in touch: deposit amount, payment methods, exact travel fees, how many faces per hour, specific paint/henna brands.
+"""),
+        ("Typical pricing (from past bookings)", """\
+Typical prices from Colorful Smiles' recent events (July-December 2026). Pricing is per artist, per hour. These are guides, not quotes: the team confirms the price for your date, location, guest count and services. Always say "typically" or "around", and offer to have the team send an exact quote.
+
+Per artist, per hour
+- Face painting, henna, balloon twisting, glitter tattoos: typically $120-150 per hour for one artist.
+- Short 1-hour booking: around $120-165.
+- 2 hours (the most popular length): typically $250-300.
+- 3 hours: typically $350-410.
+- 4 hours: around $450-600.
+- Long days (6+ hours, e.g. festivals or school events): the hourly rate comes down - ask for a quote.
+
+Bigger events
+- Combining services (e.g. face painting + balloons) or large crowds usually means a second artist, priced per artist. Past examples: 2 artists for 3 hours around $750; a 600-guest event for 1.5 hours with several artists around $1,100.
+
+Parties and workshops
+- Art & craft party, 2 hours, ~15 kids: around $260.
+- Henna workshop, 1.5 hours, ~20 people: around $260.
+
+Booking ahead
+- Many events are booked 1-2 weeks ahead; weekends in busy seasons (summer, fall festivals, Eid, holidays) often book 3-6 weeks ahead. Last-minute requests are sometimes possible - ask.
+No sales tax has been charged on past bookings.
+"""),
+    ],
+    "products": [
+        {"name": "Henna Tattoos", "price": "from ~$120/hr", "image_url": "/static/sponsors/products/colorful-smiles/henna.jpg",
+         "url": CS, "note": "Parties, Eid & Mehendi gatherings"},
+        {"name": "Glitter Henna", "price": "from ~$120/hr", "image_url": "/static/sponsors/products/colorful-smiles/bridal-henna.jpg",
+         "url": CS, "note": "Henna with a sparkle · bridal on request"},
+        {"name": "Face Painting", "price": "from ~$120/hr", "icon": "🎨", "url": CS, "note": "Our most booked service · skin-safe paints"},
+        {"name": "Balloon Twisting", "price": "from ~$120/hr", "icon": "🎈", "url": CS, "note": "Great with face painting"},
+        {"name": "Glitter Tattoos", "price": "from ~$120/hr", "icon": "✨", "url": CS, "note": "Quick & sparkly for busy events"},
+        {"name": "Art & Craft Parties", "price": "~$260 / 2 hrs", "icon": "🖌️", "url": CS, "note": "Guided activity, ~15 kids"},
+        {"name": "Henna Workshop", "price": "~$260 / 1.5 hrs", "icon": "🌿", "url": CS, "note": "A group learns to apply henna"},
+        {"name": "Big events", "price": "Ask for a quote", "icon": "🎪", "url": CS, "note": "Extra artists for fairs & festivals"},
+    ],
+}
+
+
 def load(sponsor_id: str) -> None:
     c = CONTENT[sponsor_id]
     if not sponsors.get(sponsor_id, include_inactive=True):
@@ -152,13 +220,17 @@ def load(sponsor_id: str) -> None:
             sponsors.delete_knowledge(sponsor_id, k["id"])
     for title, text in c["knowledge"]:
         sponsors.add_knowledge(sponsor_id, title, text, "text", "scripts/sponsor_content.py")
-    products = [{"id": f"p{i}", "name": n, "price": pr, "image_url": WP + img, "url": P + url, "note": note}
-                for i, (n, pr, img, url, note) in enumerate(c["products"], 1)]
+    products = []
+    for i, p in enumerate(c["products"], 1):
+        if isinstance(p, tuple):  # Etched Memories shorthand: (name, price, wp image, product slug, note)
+            n, pr, img, url, note = p
+            p = {"name": n, "price": pr, "image_url": WP + img, "url": P + url, "note": note}
+        products.append({"id": f"p{i}", "icon": "", **p})
     sponsors._save_products(sponsor_id, products)
     print(f"{sponsor_id}: {len(c['knowledge'])} knowledge docs, {len(products)} products, details updated "
           f"(database: {os.environ.get('FIRESTORE_DATABASE') or '(default)'})")
 
 
 if __name__ == "__main__":
-    for sid in sys.argv[1:] or ["etched-memories"]:
+    for sid in sys.argv[1:] or list(CONTENT):
         load(sid)
