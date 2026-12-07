@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import day_rows, miqaat_items, city_picker, sponsor_cards %}
+{% from "_macros.html" import day_rows, miqaat_items, city_picker %}
 
 {% block title %}{{ app_name }} — Miqaats {{ hijri_year }}H{% endblock %}
 
@@ -72,10 +72,6 @@
     <p class="muted">No miqaats found for {{ hijri_year }}H with this filter.</p>
   {% endif %}
 
-  {% if sponsors_list %}
-    <h2>Brought to you by</h2>
-    {{ sponsor_cards(sponsors_list, chat_enabled) }}
-  {% endif %}
 {% endblock %}
 
 {% block scripts %}

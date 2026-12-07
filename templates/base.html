@@ -49,6 +49,29 @@
     </div>
   </header>
 
+  {% if sponsors_list and not ep.startswith('admin.') %}
+  <div class="sponsor-bar" aria-label="Sponsors">
+    <div class="sponsor-bar-inner">
+      {% for s in sponsors_list %}
+        <details class="sponsor-pill">
+          <summary>
+            {% if s.logo %}<img src="{{ url_for('static', filename=s.logo) }}" alt="" width="28" height="28">{% endif %}
+            <span class="sp-text"><span class="sp-role">{{ s.role }}</span><span class="sp-name">{{ s.name }}</span></span>
+            <svg class="sp-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="sponsor-pop">
+            {% if s.tagline %}<div class="small muted">{{ s.tagline }}</div>{% endif %}
+            <div class="sponsor-actions">
+              {% if s.website_url %}<a class="btn secondary" href="{{ s.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
+              {% if s.chat_enabled %}<a class="btn" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Ask us anything</a>{% endif %}
+            </div>
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   <main>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
@@ -58,13 +81,6 @@
 
   {% block footer %}
   <footer class="site-footer">
-    {% if sponsors_list %}
-      <div class="powered">
-        {% for s in sponsors_list %}
-          {{ s.role }} <a href="{{ url_for('sponsor_page', sponsor_id=s.id) }}">{{ s.name }}</a>{% if not loop.last %} &nbsp;·&nbsp; {% endif %}
-        {% endfor %}
-      </div>
-    {% endif %}
     <div class="credits">
       Miqaat data from <a href="https://github.com/mygulamali/mumineen_calendar_js" target="_blank" rel="noopener">mumineen_calendar_js</a> (MIT) ·
       sunrise/sunset computed offline with <a href="https://github.com/sffjunkie/astral" target="_blank" rel="noopener">astral</a>
@@ -79,6 +95,19 @@
   </nav>
 
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script>
+    (function () {
+      var pills = document.querySelectorAll(".sponsor-pill");
+      pills.forEach(function (d) {
+        d.addEventListener("toggle", function () {
+          if (d.open) pills.forEach(function (o) { if (o !== d) o.open = false; });
+        });
+      });
+      function closeAll() { pills.forEach(function (d) { d.open = false; }); }
+      document.addEventListener("click", function (e) { if (!e.target.closest(".sponsor-pill")) closeAll(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+    })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

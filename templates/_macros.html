@@ -38,22 +38,3 @@
     <div id="city-results" class="city-results" hidden></div>
   </div>
 {% endmacro %}
-
-{% macro sponsor_cards(sponsors_list, chat_enabled) %}
-  <div class="sponsors-strip">
-    {% for s in sponsors_list %}
-      <div class="card sponsor-card">
-        {% if s.logo %}<img src="{{ url_for('static', filename=s.logo) }}" alt="{{ s.name }} logo" loading="lazy">{% endif %}
-        <div>
-          <div class="role">{{ s.role }}</div>
-          <div class="name">{{ s.name }}</div>
-          {% if s.tagline %}<div class="tagline">{{ s.tagline }}</div>{% endif %}
-          <div class="sponsor-actions">
-            {% if s.website_url %}<a class="btn secondary" href="{{ s.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
-            {% if s.chat_enabled %}<a class="btn" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Ask us anything</a>{% endif %}
-          </div>
-        </div>
-      </div>
-    {% endfor %}
-  </div>
-{% endmacro %}
