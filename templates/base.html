@@ -65,7 +65,7 @@
               </span>
             </a>
             <span class="sp-actions">
-              {% if s.website_url %}<a class="sp-btn ghost" href="{{ s.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
+              {% if s.website_url %}<a class="sp-btn ghost" href="{{ s.website_url }}" target="_blank" rel="noopener" data-track="click_website_{{ s.id }}">Visit website</a>{% endif %}
               {% if s.chat_enabled %}<a class="sp-btn" href="{{ url_for('sponsor_page', sponsor_id=s.id) }}#chat">Ask{% if s.website_url %}<span class="sp-btn-long">&nbsp;us anything</span>{% endif %}</a>{% endif %}
             </span>
           </div>
@@ -108,6 +108,14 @@
   </nav>
 
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script>
+    // Outbound clicks (sponsor website / WhatsApp / email / products) are counted
+    // anonymously for the admin Traffic page; the link itself is untouched.
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("[data-track]");
+      if (a && navigator.sendBeacon) navigator.sendBeacon("{{ url_for('api_track') }}", a.dataset.track);
+    });
+  </script>
   <script>
     // Sponsor bar: one sponsor at a time, rotating. Pauses on hover/focus and when
     // the tab is hidden; no auto-rotation for people who prefer reduced motion.

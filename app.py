@@ -26,6 +26,7 @@ import miqaats
 import ratelimit
 import sponsors
 import sun
+import traffic
 from hijri import MONTH_NAMES, MONTH_NAMES_SHORT, HijriDate, days_in_month
 
 logging.basicConfig(level=logging.INFO)
@@ -81,6 +82,14 @@ def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    return resp
+
+
+@app.after_request
+def count_page_view(resp):
+    if request.endpoint in traffic.PAGE_ENDPOINTS:
+        city = cities.get_city(request.args.get(CITY_COOKIE) or request.cookies.get(CITY_COOKIE))
+        return traffic.record_page(resp, (city or {}).get("name"))
     return resp
 
 
@@ -413,6 +422,7 @@ def api_ask():
     body = request.get_json(silent=True) or {}
     if (blocked := _chat_guard("ask")):
         return blocked
+    traffic.event("chat_miqat")
     try:
         result = ai.ask_miqat(body.get("messages"), body.get("city_id"))
     except ValueError as e:
@@ -429,6 +439,7 @@ def api_sponsor_chat(sponsor_id: str):
         return jsonify({"error": "not found"}), 404
     if (blocked := _chat_guard(f"sponsor_{sponsor_id}")):
         return blocked
+    traffic.event(f"chat_{sponsor_id}")
     try:
         result = ai.ask_sponsor(sponsor_id, body.get("messages"))
     except ValueError as e:
@@ -459,6 +470,17 @@ def api_sponsor_lead(sponsor_id: str):
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     return jsonify({"ok": True})
+
+
+@app.post("/api/v1/t")
+def api_track():
+    """Beacon for outbound clicks (website / WhatsApp / email / product), sent with
+    navigator.sendBeacon so the links themselves stay ordinary links."""
+    name = (request.get_data(as_text=True) or "")[:80].strip()
+    m = traffic.CLICK_RE.match(name)
+    if m and sponsors.get(m.group(2)):
+        traffic.event(name)
+    return "", 204
 
 
 if __name__ == "__main__":

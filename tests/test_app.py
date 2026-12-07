@@ -376,3 +376,51 @@ def test_tagline_lines_cycle_in_bar_and_join_elsewhere(client):
     assert "Engraving · Sublimation · UV Printing · Embroidery" in html
     page = client.get("/sponsors/etched-memories").get_data(as_text=True)
     assert "Majalis decoration · Engraving" in page and " | " not in page.split("<main>")[1].split("</main>")[0]
+
+
+def test_traffic_counts_visitors_events_and_admin_page(client):
+    import db
+    import traffic
+
+    phone = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"}
+    day = db.client().collection(db.TRAFFIC_DAYS).document(traffic._today())
+    before = day.get().to_dict() or {}
+
+    r = client.get("/calendar?city_id=mumbai", headers=phone)
+    vid = client.get_cookie("vid").value
+    assert traffic.VID_RE.match(vid)
+    client.get("/sponsors/etched-memories", headers=phone)
+    assert client.post("/api/v1/t", data="click_whatsapp_etched-memories", headers=phone).status_code == 204
+    client.post("/api/v1/t", data="click_whatsapp_no-such-sponsor", headers=phone)  # ignored
+    client.post("/api/v1/t", data="anything_else", headers=phone)  # ignored
+    client.get("/", headers={"User-Agent": "WhatsApp/2.23 (link preview)"})  # bot: not counted
+    client.get("/", headers={"User-Agent": ""})  # no UA: not counted
+
+    after = day.get().to_dict()
+    assert after["views"] == before.get("views", 0) + 2
+    assert vid in after["v"] and after["expires_at"]
+    assert after["events"]["click_whatsapp_etched-memories"] == (before.get("events") or {}).get("click_whatsapp_etched-memories", 0) + 1
+    assert "click_whatsapp_no-such-sponsor" not in after["events"]
+    v = db.client().collection(db.TRAFFIC_VISITORS).document(vid).get().to_dict()
+    assert v["device"] == "Mobile" and v["os"] == "iOS" and v["pages"]["sponsor_etched-memories"] == 1
+    assert v["views"] == 2 and len(v["ip"]) == 12 and "." not in v["ip"]  # hashed, never the raw IP
+
+    # signed-in admins are not counted, and see the Traffic page
+    client.get("/login")
+    views = day.get().to_dict()["views"]
+    client.get("/", headers=phone)
+    assert day.get().to_dict()["views"] == views
+    html = client.get("/admin/traffic?days=7").get_data(as_text=True)
+    assert "Daily visitors" in html and f"<code>{vid[:6]}</code>" in html and "Mumbai" in html
+    assert "Etched Memories" in html and 'data-track="' not in html  # admin pages have no sponsor bar
+
+
+def test_outbound_links_carry_click_tracking(client):
+    sponsors.update("colorful-smiles", {"whatsapp": "+1 630 555 0100"})
+    try:
+        html = client.get("/sponsors/colorful-smiles").get_data(as_text=True)
+        assert 'data-track="click_whatsapp_colorful-smiles"' in html
+        assert 'data-track="click_website_colorful-smiles"' in html
+        assert "sendBeacon" in html
+    finally:
+        sponsors.update("colorful-smiles", {"whatsapp": ""})

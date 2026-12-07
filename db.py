@@ -19,6 +19,8 @@ KNOWLEDGE = "knowledge"  # subcollection: sponsors/{id}/knowledge/{doc}
 LEADS = "leads"
 AI_USAGE = "ai_usage"
 RATE_LIMITS = "rate_limits"
+TRAFFIC_DAYS = "traffic_days"
+TRAFFIC_VISITORS = "traffic_visitors"
 
 _client: firestore.Client | None = None
 

@@ -2,6 +2,7 @@
   <a class="chip {{ 'active' if request.endpoint == 'admin.index' }}" href="{{ url_for('admin.index') }}">Overview</a>
   <a class="chip {{ 'active' if request.endpoint == 'admin.leads' }}" href="{{ url_for('admin.leads') }}">Leads</a>
   <a class="chip {{ 'active' if request.endpoint in ('admin.miqaat_list', 'admin.miqaat_form') }}" href="{{ url_for('admin.miqaat_list') }}">Miqaats</a>
+  <a class="chip {{ 'active' if request.endpoint == 'admin.traffic_page' }}" href="{{ url_for('admin.traffic_page') }}">Traffic</a>
   <a class="chip {{ 'active' if request.endpoint == 'admin.usage' }}" href="{{ url_for('admin.usage') }}">AI usage</a>
   <a class="chip" href="{{ url_for('auth.logout') }}">Sign out</a>
 </div>

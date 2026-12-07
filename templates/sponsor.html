@@ -11,7 +11,7 @@
       {% if sponsor.tagline %}<div class="muted">{{ sponsor.tagline }}</div>{% endif %}
       {% if sponsor.description %}<p>{{ sponsor.description }}</p>{% endif %}
       <div class="sponsor-actions">
-        {% if sponsor.website_url %}<a class="btn" href="{{ sponsor.website_url }}" target="_blank" rel="noopener">Visit website</a>{% endif %}
+        {% if sponsor.website_url %}<a class="btn" href="{{ sponsor.website_url }}" target="_blank" rel="noopener" data-track="click_website_{{ sponsor.id }}">Visit website</a>{% endif %}
         <button type="button" class="btn secondary" data-open-lead>Contact me</button>
       </div>
       {% with s = sponsor %}{% include "_contact.html" %}{% endwith %}
@@ -23,7 +23,7 @@
     <div class="product-grid">
       {% for p in sponsor.products %}
         {% set tag = 'a' if p.url else 'div' %}
-        <{{ tag }} class="product-card"{% if p.url %} href="{{ p.url }}" target="_blank" rel="noopener"{% endif %}>
+        <{{ tag }} class="product-card"{% if p.url %} href="{{ p.url }}" target="_blank" rel="noopener" data-track="click_product_{{ sponsor.id }}"{% endif %}>
           {% if p.image_url %}<div class="product-img"><img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy"></div>
           {% else %}<div class="product-img placeholder" aria-hidden="true">{{ p.icon or '✨' }}</div>{% endif %}
           <div class="product-body">
@@ -34,7 +34,7 @@
         </{{ tag }}>
       {% endfor %}
     </div>
-    {% if sponsor.website_url %}<p><a href="{{ sponsor.website_url }}" target="_blank" rel="noopener">See everything on {{ sponsor.website_url|replace('https://','')|replace('www.','')|trim('/') }} →</a></p>{% endif %}
+    {% if sponsor.website_url %}<p><a href="{{ sponsor.website_url }}" target="_blank" rel="noopener" data-track="click_website_{{ sponsor.id }}">See everything on {{ sponsor.website_url|replace('https://','')|replace('www.','')|trim('/') }} →</a></p>{% endif %}
   {% endif %}
 
   {% if sponsor.chat_enabled %}

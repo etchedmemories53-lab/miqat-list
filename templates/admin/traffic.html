@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Traffic — Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>Traffic</h1>
+  {% include "admin/_nav.html" %}
+  <p class="muted small">Anonymous counts from the public pages, last {{ t.days }} days. A <b>visitor</b> is one browser (a random cookie id); a <b>network</b> is one IP address, stored only as a scrambled code - people on the same home Wi-Fi share one. Admins signed in here, bots and link previews are not counted. Data older than ~13 months is deleted automatically.</p>
+  <div class="filters">
+    {% for d in [7, 30, 90, 365] %}<a class="chip {{ 'active' if t.days == d }}" href="?days={{ d }}">{{ d }} days</a>{% endfor %}
+  </div>
+
+  <div class="stat-row">
+    {% for label, value, hint in [
+      ('Visitors', t.visitors, 'browsers'),
+      ('Returning', t.returning, 'came back on 2+ days'),
+      ('Networks', t.networks, 'distinct IPs'),
+      ('Page views', t.views, ''),
+      ('Chat messages', t.chats, 'miqat + sponsors'),
+      ('Sponsor clicks', t.clicks, 'website · WhatsApp · email'),
+      ('Leads', t.leads, ''),
+    ] %}
+      <div class="stat"><div class="stat-label">{{ label }}</div><div class="stat-value">{{ '{:,}'.format(value) }}</div>{% if hint %}<div class="stat-hint">{{ hint }}</div>{% endif %}</div>
+    {% endfor %}
+  </div>
+
+  <section class="card">
+    <div class="card-title">Daily visitors</div>
+    {% set step = 1 if t.days <= 7 else (5 if t.days <= 31 else (14 if t.days <= 90 else 60)) %}
+    <div class="tchart {{ 'dense' if t.days > 31 }}" role="img" aria-label="Daily visitors, last {{ t.days }} days, peak {{ t.peak }}">
+      <div class="tchart-axis"><span>{{ t.peak }}</span><span>0</span></div>
+      <div class="tchart-plot">
+        <div class="tchart-grid"></div>
+        {% for d in t.by_day %}
+          <div class="tbar" tabindex="0">
+            <span class="tbar-fill" style="height: {{ (100 * d.visitors / t.peak)|round(1) }}%"></span>
+            <span class="tbar-tip"><b>{{ d.date }}</b><br>{{ d.visitors }} visitor{{ '' if d.visitors == 1 else 's' }} · {{ d.views }} view{{ '' if d.views == 1 else 's' }}{% if d.chats %} · {{ d.chats }} chat{{ '' if d.chats == 1 else 's' }}{% endif %}</span>
+            <span class="tbar-x">{% if loop.index0 % step == 0 or loop.last %}{{ d.date[5:] }}{% endif %}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <details class="small"><summary>Show as table</summary>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Day</th><th>Visitors</th><th>Page views</th><th>Chat messages</th></tr></thead>
+        <tbody>{% for d in t.by_day|reverse %}<tr><td>{{ d.date }}</td><td>{{ d.visitors }}</td><td>{{ d.views }}</td><td>{{ d.chats }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  </section>
+
+  {% macro tally(rows, label, unit) %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>{{ label }}</th><th class="num">{{ unit }}</th></tr></thead>
+      <tbody>
+        {% for k, n in rows %}<tr><td>{{ k }}</td><td class="num">{{ '{:,}'.format(n) }}</td></tr>
+        {% else %}<tr><td colspan="2" class="muted">Nothing yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  {% endmacro %}
+
+  <h2>Sponsors</h2>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Sponsor</th><th class="num">Page views</th><th class="num">Chat messages</th><th class="num">Website</th><th class="num">WhatsApp</th><th class="num">Email</th><th class="num">Product</th><th class="num">Leads</th></tr></thead>
+    <tbody>{% for s in t.sponsors %}<tr><td>{{ s.name }}</td><td class="num">{{ s.page_views }}</td><td class="num">{{ s.chats }}</td><td class="num">{{ s.website }}</td><td class="num">{{ s.whatsapp }}</td><td class="num">{{ s.email }}</td><td class="num">{{ s.products }}</td><td class="num">{{ s.leads }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted small">Website / WhatsApp / Email / Product are clicks on those buttons in this app.</p>
+
+  <div class="grid-2">
+    <section><h2>Pages</h2>{{ tally(t.pages, 'Page', 'Views') }}</section>
+    <section><h2>Cities</h2>{{ tally(t.cities, 'City picked for sunrise/sunset', 'Visitors') }}</section>
+    <section><h2>Devices</h2>{{ tally(t.devices, 'Device', 'Visitors') }}</section>
+    <section><h2>Systems</h2>{{ tally(t.os, 'Operating system', 'Visitors') }}</section>
+  </div>
+
+  <h2>Who's using it</h2>
+  <p class="muted small">Most active visitors in this period ({{ t.top_visitors|length }} of {{ t.visitor_rows }}). Ids are random - they say "same browser", not who someone is.</p>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Visitor</th><th>Network</th><th>Device</th><th>City</th><th>First seen</th><th>Last seen</th><th class="num">Days</th><th class="num">Views</th><th class="num">Chats</th><th class="num">Clicks</th><th class="num">Leads</th></tr></thead>
+    <tbody>
+      {% for v in t.top_visitors %}
+        <tr><td><code>{{ v.short }}</code></td><td><code>{{ v.ip[:6] }}</code></td><td>{{ v.device }}{% if v.os %} · {{ v.os }}{% endif %}</td><td>{{ v.city }}</td>
+            <td>{{ v.first_seen or '—' }}</td><td>{{ v.last_seen.strftime('%Y-%m-%d %H:%M') if v.last_seen else '—' }}</td>
+            <td class="num">{{ v.active_days }}</td><td class="num">{{ v.views }}</td><td class="num">{{ v.chats }}</td><td class="num">{{ v.clicks }}</td><td class="num">{{ v.leads }}</td></tr>
+      {% else %}<tr><td colspan="11" class="muted">No visitors yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+
+  <h2>By network</h2>
+  <p class="muted small">Visitors grouped by IP address (scrambled). Several browsers on one network usually means one household or office.</p>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Network</th><th class="num">Visitors</th><th class="num">Views</th><th class="num">Chats</th><th>Cities</th><th>Devices</th></tr></thead>
+    <tbody>
+      {% for n in t.network_table %}
+        <tr><td><code>{{ n.ip[:6] }}</code></td><td class="num">{{ n.visitors }}</td><td class="num">{{ n.views }}</td><td class="num">{{ n.chats }}</td><td>{{ n.cities|sort|join(', ') or '—' }}</td><td>{{ n.devices|sort|join(', ') }}</td></tr>
+      {% else %}<tr><td colspan="6" class="muted">Nothing yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+{% endblock %}

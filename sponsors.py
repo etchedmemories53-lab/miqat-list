@@ -297,6 +297,8 @@ def add_lead(sponsor_id: str, name: str, contact: str, interest: str = "", notes
         "created_at": _now(),
     }
     ref.set(lead)
+    import traffic
+    traffic.event(f"lead_{sponsor_id}")
     # email the sponsor; the lead is already saved whatever happens here
     import mailer
     result = mailer.notify_lead(get(sponsor_id, include_inactive=True) or {"name": sponsor_id}, lead, _admin_leads_url())

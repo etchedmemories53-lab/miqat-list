@@ -260,3 +260,15 @@ def priorities_save():
 def usage():
     days = request.args.get("days", default=30, type=int)
     return render_template("admin/usage.html", summary=ai.usage_summary(max(1, min(days, 365))), model=ai.MODEL)
+
+
+# ---------------------------------------------------------------- traffic
+
+@bp.get("/traffic")
+def traffic_page():
+    import traffic
+
+    days = request.args.get("days", default=30, type=int)
+    days = days if days in (7, 30, 90, 365) else 30
+    names = {s["id"]: s["name"] for s in sponsors.all_sponsors(include_inactive=True)}
+    return render_template("admin/traffic.html", t=traffic.summary(days, names))
