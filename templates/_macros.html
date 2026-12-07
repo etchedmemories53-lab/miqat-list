@@ -34,7 +34,7 @@
     {% if in_form %}<input type="hidden" name="city_id" id="city-id" value="{{ city.id if city else '' }}">{% endif %}
     <input type="text" id="city-search" autocomplete="off" placeholder="Search your city for sunrise / sunset"
            value="{{ (city.name ~ ', ' ~ city.country_name) if city else '' }}" aria-label="City">
-    <button type="button" class="btn ghost" id="city-locate" title="Use my location">📍 Near me</button>
+    <button type="button" class="btn ghost" id="city-locate" title="Use my location">📍<span class="near-label"> Near me</span></button>
     {% if city %}<button type="button" class="btn ghost" id="city-clear" title="Forget city">✕</button>{% endif %}
     <div id="city-results" class="city-results" hidden></div>
   </div>

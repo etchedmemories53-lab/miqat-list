@@ -72,7 +72,7 @@
           .then(function (c) { if (c && c.id) choose(c.id); });
       }, function () {
         locate.disabled = false;
-        locate.textContent = "📍 Near me";
+        locate.innerHTML = "📍<span class=\"near-label\"> Near me</span>";
         alert("Couldn't get your location. Type your city instead.");
       }, { maximumAge: 3600000, timeout: 10000 });
     });

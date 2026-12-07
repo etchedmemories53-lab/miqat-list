@@ -4,44 +4,28 @@
 {% block title %}{{ app_name }} — Miqaats {{ hijri_year }}H{% endblock %}
 
 {% block content %}
-  <div class="brand-hero" role="img" aria-label="{{ app_name }}"></div>
-  <div class="grid-2">
-    <section class="card today-card" aria-labelledby="today-h">
-      <p class="card-title" id="today-h">Today</p>
-      <div class="today-hijri">{{ today.hijri_date.day }} {{ today.hijri_date.month_name }} {{ today.hijri_date.year }}H</div>
-      <div class="today-greg">{{ today.day_name }}, {{ today_iso }}</div>
-      {% if today.sun %}
-        <div class="sun-row">
-          <span>☀ Sunrise <b>{{ today.sun.sunrise or '—' }}</b></span>
-          <span>☾ Sunset <b>{{ today.sun.sunset or '—' }}</b></span>
-          <span class="muted">{{ city.name }}</span>
-        </div>
-      {% endif %}
-      {% if today.miqaats %}
-        <div class="today-miqaats">{{ miqaat_items(today.miqaats) }}</div>
-      {% endif %}
-    </section>
+  <section class="today-strip" aria-label="Today">
+    <div class="ts-date">
+      <span class="ts-label">Today</span>
+      <span class="ts-hijri">{{ today.hijri_date.day }} {{ today.hijri_date.month_name }} {{ today.hijri_date.year }}H</span>
+      <span class="ts-greg">{{ today.day_name[:3] }}, {{ today_iso }}</span>
+    </div>
+    {% if today.sun %}
+      <div class="ts-sun">☀ Sunrise <b>{{ today.sun.sunrise or '—' }}</b> · ☾ Sunset <b>{{ today.sun.sunset or '—' }}</b> <span class="muted">{{ city.name }}</span></div>
+    {% endif %}
+    {% if today.miqaats %}
+      <div class="ts-today">{% for m in today.miqaats %}<span class="ts-chip p{{ m.priority_id }}">{{ m.title }}{% if m.phase == 'night' %} (night){% endif %}</span>{% endfor %}</div>
+    {% endif %}
+    {% set nx = next_up[0] if next_up else none %}
+    {% if nx %}
+      <div class="ts-next"><span class="ts-label">Next</span>
+        <b>{{ nx.miqaats[0].title }}</b>{% if nx.miqaats|length > 1 %} <span class="muted">+{{ nx.miqaats|length - 1 }}</span>{% endif %}
+        <span class="pill">{% if nx.days_away == 1 %}Tomorrow{% else %}in {{ nx.days_away }} days{% endif %}</span>
+      </div>
+    {% endif %}
+  </section>
 
-    <section class="card" aria-labelledby="next-h">
-      <p class="card-title" id="next-h">Coming up</p>
-      <ul class="next-list">
-        {% for e in next_up %}
-          <li>
-            <div>
-              {% for m in e.miqaats[:2] %}<div><b>{{ m.title }}</b>{% if m.phase == 'night' %} <span class="muted small">(night)</span>{% endif %}</div>{% endfor %}
-              {% if e.miqaats|length > 2 %}<div class="muted small">+{{ e.miqaats|length - 2 }} more</div>{% endif %}
-            </div>
-            <div class="next-when">
-              <span class="pill">{% if e.days_away == 1 %}Tomorrow{% else %}in {{ e.days_away }} days{% endif %}</span><br>
-              {{ e.day_name[:3] }} {{ e.gregorian_date }}<br>{{ e.hijri_date.day }} {{ e.hijri_date.month_name_short }}
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-  </div>
-
-  <h1 style="margin-top:24px" id="list">Miqaats {{ hijri_year }}H</h1>
+  <h1 class="list-title" id="list">Miqaats {{ hijri_year }}H</h1>
   {% set p = priority if priority is not none else '' %}
   {% set cid = city.id if city else '' %}
   <form method="get" action="{{ url_for('index') }}#list" class="card filter-form" data-filter-form>

@@ -96,15 +96,20 @@ h1, h2, .today-hijri, .cal-head h1 { font-family: var(--font-brand); font-weight
 
 .today-card { background: linear-gradient(135deg, var(--gold-soft), var(--surface) 70%); border-top: 3px solid var(--gold); }
 
-.brand-hero {
-  background: var(--brand-bg) url("brand/logo-600.jpg") center / contain no-repeat;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  height: clamp(150px, 34vw, 260px);
-  margin-bottom: var(--sp-lg);
-  box-shadow: var(--shadow-card);
-}
-@media (min-resolution: 2dppx) { .brand-hero { background-image: url("brand/logo.jpg"); } }
+/* Home: one slim "today" strip instead of logo + two cards, so filters sit near the top */
+.today-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs) var(--sp-lg);
+  background: linear-gradient(135deg, var(--gold-soft), var(--surface) 70%); border: 1px solid var(--border);
+  border-left: 4px solid var(--gold); border-radius: var(--r-lg); padding: var(--sp-sm) var(--sp-md); box-shadow: var(--shadow-card); }
+.ts-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-sm); }
+.ts-label { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); margin-right: 4px; }
+.ts-hijri { font-family: var(--font-brand); font-weight: 700; font-size: var(--fs-lg); }
+.ts-greg, .ts-sun { color: var(--muted); font-size: var(--fs-sm); }
+.ts-sun b { color: var(--fg); }
+.ts-today { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.ts-chip { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--p3); border-radius: var(--r-md, 8px); padding: 2px 8px; font-size: var(--fs-sm); }
+.ts-chip.p1 { border-left-color: var(--p1); font-weight: 600; } .ts-chip.p2 { border-left-color: var(--p2); }
+.ts-next { font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex-basis: 100%; }
+.list-title { margin: var(--sp-lg) 0 var(--sp-sm); }
 .today-hijri { font-size: var(--fs-xxl); font-weight: 700; line-height: 1.15; }
 .today-greg { color: var(--muted); margin-top: var(--sp-xs); }
 .sun-row { display: flex; gap: var(--sp-lg); margin-top: var(--sp-md); flex-wrap: wrap; font-size: var(--fs-sm); }
@@ -132,7 +137,10 @@ h1, h2, .today-hijri, .cal-head h1 { font-family: var(--font-brand); font-weight
 .year-nav strong { min-width: 5.5rem; text-align: center; }
 
 .city-box { position: relative; display: flex; gap: var(--sp-sm); flex-wrap: wrap; align-items: center; }
-.city-box input { flex: 1; min-width: 12rem; }
+.city-box { flex-wrap: nowrap; }
+.city-box input { flex: 1; min-width: 0; }
+.city-box .btn { flex: none; padding-left: 12px; padding-right: 12px; }
+@media (max-width: 480px) { .near-label { display: none; } }
 .city-results {
   position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
@@ -340,18 +348,20 @@ table.data th { color: var(--muted); font-weight: 600; }
 }
 
 /* Home filter row: Hijri Year · Priority · City · Go */
-.filter-form { display: grid; gap: var(--sp-md); grid-template-columns: 1fr 1fr; align-items: end; }
+/* phones: Year | Priority | Go on one row, city underneath */
+.filter-form { display: grid; gap: var(--sp-sm) var(--sp-sm); grid-template-columns: 5.5rem 1fr auto; align-items: end; padding: var(--sp-md); }
 .filter-form label { margin: 0; }
 .f-label { display: block; font-size: var(--fs-sm); font-weight: 500; margin-bottom: var(--sp-xs); }
 .f-city { grid-column: 1 / -1; }
-.f-go { grid-column: 1 / -1; padding: 11px 16px; }
+.f-go { padding: 11px 16px; grid-row: 1; grid-column: 3; }
 .f-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-md) var(--sp-lg); font-size: var(--fs-sm); }
 .f-links a { text-decoration: none; }
 .f-hint { grid-column: 1 / -1; margin: 0; }
 @media (min-width: 720px) {
   .filter-form { grid-template-columns: 7rem 13rem 1fr auto; }
   .f-city { grid-column: auto; }
-  .f-go { grid-column: auto; }
+  .f-go { grid-column: auto; grid-row: auto; }
+  .filter-form { gap: var(--sp-md); }
 }
 
 /* jump-to-list lands below the pinned menu + sponsor bar */
