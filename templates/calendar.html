@@ -17,6 +17,7 @@
         <a class="{{ 'active' if view == 'month' }}" href="{{ url_for('calendar_view', y=year, m=month, priority=pr) }}">Month</a>
         <a class="{{ 'active' if view == 'week' }}" href="{{ url_for('calendar_view', view='week', d=anchor_iso, priority=pr) }}">Week</a>
       </div>
+      {% include "_subscribe.html" %}
       <div class="year-nav">
         {% if view == 'week' %}
           <a class="chip" href="{{ url_for('calendar_view', view='week', d=prev_d, priority=pr) }}" aria-label="Previous week">‹</a>

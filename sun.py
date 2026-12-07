@@ -9,6 +9,15 @@ from astral import LocationInfo
 from astral.sun import sun as _astral_sun
 
 
+def sunset_at(latitude: float, longitude: float, timezone: str, on_date: date):
+    """Sunset as a timezone-aware datetime, or None where the sun doesn't set."""
+    loc = LocationInfo(latitude=latitude, longitude=longitude, timezone=timezone)
+    try:
+        return _astral_sun(loc.observer, date=on_date, tzinfo=ZoneInfo(timezone))["sunset"]
+    except ValueError:
+        return None
+
+
 def sun_times(latitude: float, longitude: float, timezone: str, on_date: date) -> dict:
     """Local sunrise/sunset (HH:MM) for a location on a given date.
 

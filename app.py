@@ -319,6 +319,53 @@ def download_csv():
                               headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
 
+FEED_CHOICES = {"main": "1", "all": None}  # ?miqaats= -> priority filter
+
+
+def subscribe_links(miqaats_choice: str = "main", city_id: str | None = None) -> dict:
+    """URLs that add the miqaat feed to Apple / Google / Outlook calendars."""
+    from urllib.parse import quote
+
+    args = {"miqaats": miqaats_choice}
+    if city_id:
+        args["city_id"] = city_id
+    https = url_for("calendar_feed", _external=True, **args)
+    webcal = "webcal://" + https.split("://", 1)[1]
+    return {
+        "https": https,
+        "apple": webcal,
+        "google": "https://calendar.google.com/calendar/render?cid=" + quote(webcal, safe=""),
+        "outlook": "https://outlook.live.com/calendar/0/addfromweb?url=" + quote(https, safe="") + "&name=" + quote(APP_NAME),
+    }
+
+
+app.jinja_env.globals["subscribe_links"] = subscribe_links
+
+
+@app.get("/calendar.ics")
+def calendar_feed():
+    """Subscribable miqaat calendar: this Hijri year and next, always rolling forward.
+    ?miqaats=main (Priority 1, default) | all; ?city_id= puts night miqaats at that city's sunset."""
+    import calfeed
+
+    choice = request.args.get("miqaats", "main")
+    if choice not in FEED_CHOICES:
+        choice = "main"
+    priority = FEED_CHOICES[choice]
+    city = cities.get_city(request.args.get(CITY_COOKIE))  # never the cookie: calendar apps don't send it
+    year = HijriDate.from_gregorian(date.today()).year
+    entries = _year_payload(year, priority, None) + _year_payload(year + 1, priority, None)
+    name = APP_NAME if choice == "main" else f"{APP_NAME} (all)"
+    desc = ("Dawoodi Bohra miqaats" + (" (main)" if choice == "main" else "") + " from " + url_for("index", _external=True)
+            + (f" - night miqaats at sunset in {city['name']}" if city else ""))
+    body = calfeed.build(entries, name=name, description=desc, site_url=url_for("index", _external=True), city=city)
+    traffic.feed_fetch()
+    return app.response_class(body, mimetype="text/calendar", headers={
+        "Content-Disposition": 'inline; filename="mumineen-miqats.ics"',
+        "Cache-Control": "public, max-age=3600",
+    })
+
+
 @app.get("/healthz")
 def healthz():
     return "ok"
@@ -478,7 +525,7 @@ def api_track():
     navigator.sendBeacon so the links themselves stay ordinary links."""
     name = (request.get_data(as_text=True) or "")[:80].strip()
     m = traffic.CLICK_RE.match(name)
-    if m and sponsors.get(m.group(2)):
+    if (m and sponsors.get(m.group(2))) or traffic.SUB_RE.match(name):
         traffic.event(name)
     return "", 204
 

@@ -18,6 +18,7 @@
       ('Chat messages', t.chats, 'miqat + sponsors'),
       ('Sponsor clicks', t.clicks, 'website · WhatsApp · email'),
       ('Leads', t.leads, ''),
+      ('Calendar adds', t.calendar_adds, 'subscribe taps'),
     ] %}
       <div class="stat"><div class="stat-label">{{ label }}</div><div class="stat-value">{{ '{:,}'.format(value) }}</div>{% if hint %}<div class="stat-hint">{{ hint }}</div>{% endif %}</div>
     {% endfor %}
@@ -63,6 +64,13 @@
     <tbody>{% for s in t.sponsors %}<tr><td>{{ s.name }}</td><td class="num">{{ s.page_views }}</td><td class="num">{{ s.chats }}</td><td class="num">{{ s.website }}</td><td class="num">{{ s.whatsapp }}</td><td class="num">{{ s.email }}</td><td class="num">{{ s.products }}</td><td class="num">{{ s.leads }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="muted small">Website / WhatsApp / Email / Product are clicks on those buttons in this app.</p>
+
+  <h2>Calendar subscriptions</h2>
+  <p class="muted small">Taps on <b>Add to my calendar</b> in this period, and the calendar apps that fetch the miqat feed. About <b>{{ t.feed_sources_total }}</b> calendar app{{ "" if t.feed_sources_total == 1 else "s" }} checked in over the last 2 days. Google fetches once for many people from its own servers, so its real number of subscribers is higher.</p>
+  <div class="grid-2">
+    <section>{{ tally(t.calendar_buttons, "Button", "Taps") }}</section>
+    <section>{{ tally(t.feed_sources, "Calendar app (last 2 days)", "Sources") }}</section>
+  </div>
 
   <div class="grid-2">
     <section><h2>Pages</h2>{{ tally(t.pages, 'Page', 'Views') }}</section>

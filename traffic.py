@@ -32,6 +32,9 @@ KEEP_DAYS = 400  # a year plus a bit, so this month can be compared with last ye
 VID_COOKIE = "vid"
 VID_RE = re.compile(r"^[A-Za-z0-9_-]{16,32}$")
 CLICK_RE = re.compile(r"^click_(website|whatsapp|email|product)_([a-z0-9-]{1,40})$")
+SUB_RE = re.compile(r"^sub_(apple|google|outlook|copy)$")  # "Add to my calendar" buttons
+FEED_CLIENTS = (("google", ("google",)), ("apple", ("ios/", "macos", "calendaragent", "dataaccessd", "iphone", "mac os")),
+                ("outlook", ("microsoft", "outlook", "exchange")))
 BOT_RE = re.compile(
     r"bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|pingdom|uptime|curl|wget|python|httpx|go-http|java/"
     r"|facebookexternalhit|whatsapp|telegram|discord|slack|skype|embedly|vercel|googleother|feedfetcher",
@@ -131,6 +134,35 @@ def event(name: str) -> None:
            {"ip": _ip_hash(), "last_seen": firestore.SERVER_TIMESTAMP, "events": {name: inc}})
 
 
+def feed_client(ua: str) -> str:
+    low = (ua or "").lower()
+    for name, needles in FEED_CLIENTS:
+        if any(n in low for n in needles):
+            return name
+    return "other"
+
+
+def feed_fetch() -> None:
+    """A calendar app re-fetching the .ics feed. These are bots by design, so
+    they're counted separately: fetches per app, and distinct sources per day
+    (hashed IP + app). Google fetches once from its servers for many people,
+    so this undercounts Google subscribers."""
+    import hashlib
+
+    if not has_request_context():
+        return
+    ua = request.headers.get("User-Agent", "")
+    client = feed_client(ua)
+    src = hashlib.sha256((_ip_hash() + ua).encode()).hexdigest()[:12]
+    inc = firestore.Increment(1)
+    try:
+        db.client().collection(db.TRAFFIC_DAYS).document(_today()).set(
+            {"feed": {client: inc}, "feed_src": {src: client},
+             "expires_at": datetime.now(timezone.utc) + timedelta(days=KEEP_DAYS)}, merge=True)
+    except Exception:
+        log.warning("feed count failed", exc_info=True)
+
+
 # ---------------------------------------------------------------- admin summary
 
 def _label_page(key: str, names: dict[str, str]) -> str:
@@ -151,8 +183,14 @@ def summary(days: int, sponsor_names: dict[str, str]) -> dict:
     by_day, visitors, networks = [], set(), set()
     pages: dict[str, int] = {}
     events: dict[str, int] = {}
+    feed: dict[str, int] = {}
+    feed_recent: dict[str, str] = {}  # distinct calendar-app sources seen in the last 2 days
     for d in dates:
         doc = snaps.get(d, {})
+        for k, n in (doc.get("feed") or {}).items():
+            feed[k] = feed.get(k, 0) + n
+        if d in dates[-2:]:
+            feed_recent.update(doc.get("feed_src") or {})
         v = set((doc.get("v") or {}).keys())
         visitors |= v
         networks |= set((doc.get("n") or {}).keys())
@@ -219,6 +257,14 @@ def summary(days: int, sponsor_names: dict[str, str]) -> dict:
         "chats": sum(n for k, n in events.items() if k.startswith("chat_")),
         "clicks": sum(n for k, n in events.items() if k.startswith("click_")),
         "leads": sum(n for k, n in events.items() if k.startswith("lead_")),
+        "calendar_adds": sum(n for k, n in events.items() if k.startswith("sub_")),
+        "calendar_buttons": [(label, events.get(f"sub_{k}", 0)) for k, label in
+                             (("apple", "Apple Calendar (iPhone / Mac)"), ("google", "Google Calendar"),
+                              ("outlook", "Outlook"), ("copy", "Copied the link"))],
+        "feed_fetches": sorted(((k.title(), n) for k, n in feed.items()), key=lambda kv: -kv[1]),
+        "feed_sources": sorted(((c.title(), sum(1 for v in feed_recent.values() if v == c))
+                                for c in set(feed_recent.values())), key=lambda kv: -kv[1]),
+        "feed_sources_total": len(feed_recent),
         "by_day": by_day,
         "peak": peak,
         "pages": sorted(((_label_page(k, sponsor_names), n) for k, n in pages.items()), key=lambda kv: -kv[1]),

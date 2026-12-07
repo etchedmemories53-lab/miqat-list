@@ -439,3 +439,53 @@ def test_minuteman_press_sponsor_page_and_content_loader(client):
     assert "mailto:mmporland@minutemanpress.com" in html and "sponsors/minuteman-press-orland-park.png" in html
     assert "9226 W 159th Street" in sponsors.knowledge_text(sid)
     assert "Custom envelopes" in client.get("/").get_data(as_text=True)  # in the rotating bar
+
+
+def test_calendar_feed_ics(client):
+    r = client.get("/calendar.ics")
+    assert r.status_code == 200 and r.mimetype == "text/calendar"
+    body = r.get_data(as_text=True)
+    assert body.startswith("BEGIN:VCALENDAR\r\n") and body.endswith("END:VCALENDAR\r\n")
+    assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))  # RFC 5545 line folding
+    main = body.count("BEGIN:VEVENT")
+    unfolded = body.replace("\r\n ", "")
+    assert main > 0 and "X-WR-CALNAME:MumineenMiqats" in body and "DTSTART;VALUE=DATE:" in body
+    assert "Hijri New Year" in unfolded and "@mumineen-miqats" in body
+    every = client.get("/calendar.ics?miqaats=all").get_data(as_text=True)
+    assert every.count("BEGIN:VEVENT") > main  # all priorities > main only
+
+    # night miqaats: all-day without a city, at sunset (UTC time) with one
+    assert "Lailat al-Qadr (night)" in every.replace("\r\n ", "")
+    with_city = client.get("/calendar.ics?miqaats=all&city_id=4887398").get_data(as_text=True).replace("\r\n ", "")  # Chicago
+    ev = with_city.split("SUMMARY:Lailat al-Qadr (night)")[1].split("END:VEVENT")[0]
+    assert "DTSTART:" in ev and ev.split("DTSTART:")[1][15] == "Z" and "after sunset" in ev
+    assert client.get("/calendar.ics?miqaats=bogus").get_data(as_text=True).count("BEGIN:VEVENT") == main
+
+
+def test_subscribe_dialog_and_counts(client):
+    import db
+    import traffic
+
+    phone = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"}
+    for path in ("/", "/calendar"):
+        html = client.get(path + "?city_id=4887398", headers=phone).get_data(as_text=True)
+        assert "Add to my calendar" in html and 'id="sub-dialog"' in html
+        assert "webcal://localhost/calendar.ics?miqaats=main" in html
+        assert "https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Flocalhost%2Fcalendar.ics" in html
+        assert "outlook.live.com/calendar/0/addfromweb?url=http%3A%2F%2Flocalhost%2Fcalendar.ics" in html
+        assert "Night miqats at sunset in Chicago" in html
+
+    day = db.client().collection(db.TRAFFIC_DAYS).document(traffic._today())
+    before = (day.get().to_dict() or {}).get("events", {}).get("sub_google", 0)
+    client.post("/api/v1/t", data="sub_google", headers=phone)
+    client.post("/api/v1/t", data="sub_nope", headers=phone)
+    after = day.get().to_dict()
+    assert after["events"]["sub_google"] == before + 1 and "sub_nope" not in after["events"]
+
+    g = (after.get("feed") or {}).get("google", 0)
+    client.get("/calendar.ics", headers={"User-Agent": "Google-Calendar-Importer"})
+    assert day.get().to_dict()["feed"]["google"] == g + 1
+    assert traffic.feed_client("iOS/17.0 (21A329) dataaccessd/1.0") == "apple"
+    client.get("/login")
+    html = client.get("/admin/traffic").get_data(as_text=True)
+    assert "Calendar subscriptions" in html and "Google Calendar" in html

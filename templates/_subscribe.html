@@ -1,0 +1,65 @@
+{# "Add to my calendar": subscribe to the miqaat feed in Apple / Google / Outlook.
+   Links work without JS (main miqaats, no city); the script rebuilds them when the
+   visitor changes the options. Expects `city` (or none) in the context. #}
+{% set _links = subscribe_links('main') %}
+<button type="button" class="btn sub-open" data-open-sub>
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>
+  Add to my calendar
+</button>
+<dialog id="sub-dialog" class="sub-dialog" data-feed="{{ url_for('calendar_feed', _external=True) }}" data-app-name="{{ app_name }}">
+  <h3>Add miqats to your calendar</h3>
+  <p class="muted small">Subscribe once - new and corrected miqats then appear in your calendar automatically.</p>
+  <fieldset class="sub-opts">
+    <legend class="sr-only">Which miqats</legend>
+    <label><input type="radio" name="sub-which" value="main" checked> Main miqats <span class="muted small">(Priority 1)</span></label>
+    <label><input type="radio" name="sub-which" value="all"> All miqats</label>
+    {% if city %}
+      <label class="sub-city"><input type="checkbox" name="sub-city" value="{{ city.id }}"> Night miqats at sunset in {{ city.name }}
+        <span class="muted small">(otherwise all-day)</span></label>
+    {% endif %}
+  </fieldset>
+  <div class="sub-btns">
+    <a class="btn sub-btn" data-sub="apple" href="{{ _links.apple }}">
+      <span class="sub-ic" aria-hidden="true">📱</span><span><b>Apple Calendar</b><small>iPhone · iPad · Mac</small></span></a>
+    <a class="btn sub-btn" data-sub="google" href="{{ _links.google }}" target="_blank" rel="noopener">
+      <span class="sub-ic" aria-hidden="true">🤖</span><span><b>Google Calendar</b><small>Android · web</small></span></a>
+    <a class="btn sub-btn" data-sub="outlook" href="{{ _links.outlook }}" target="_blank" rel="noopener">
+      <span class="sub-ic" aria-hidden="true">📧</span><span><b>Outlook</b><small>Outlook.com · Microsoft 365</small></span></a>
+  </div>
+  <div class="sub-copy">
+    <input type="text" readonly value="{{ _links.https }}" aria-label="Calendar link" data-sub-url>
+    <button type="button" class="btn ghost" data-sub-copy>Copy link</button>
+  </div>
+  <p class="muted small">Google Calendar refreshes subscriptions about once a day; on Android, turn on sync for the new calendar in Google Calendar → Settings if it doesn't show up.</p>
+  <div class="sponsor-actions"><button type="button" class="btn ghost" data-close-sub>Close</button></div>
+</dialog>
+<script>
+  (function () {
+    var dlg = document.getElementById("sub-dialog");
+    var opener = document.querySelector("[data-open-sub]");
+    if (!dlg || !opener || !dlg.showModal) return;
+    var feed = dlg.dataset.feed, name = dlg.dataset.appName;
+    function beacon(n) { if (navigator.sendBeacon) navigator.sendBeacon("{{ url_for('api_track') }}", n); }
+    function update() {
+      var which = dlg.querySelector("input[name=sub-which]:checked").value;
+      var cityBox = dlg.querySelector("input[name=sub-city]");
+      var https = feed + "?miqaats=" + which + (cityBox && cityBox.checked ? "&city_id=" + encodeURIComponent(cityBox.value) : "");
+      var webcal = "webcal://" + https.split("://")[1];
+      dlg.querySelector("[data-sub=apple]").href = webcal;
+      dlg.querySelector("[data-sub=google]").href = "https://calendar.google.com/calendar/render?cid=" + encodeURIComponent(webcal);
+      dlg.querySelector("[data-sub=outlook]").href = "https://outlook.live.com/calendar/0/addfromweb?url=" + encodeURIComponent(https) + "&name=" + encodeURIComponent(name);
+      dlg.querySelector("[data-sub-url]").value = https;
+    }
+    opener.addEventListener("click", function () { update(); dlg.showModal(); });
+    dlg.querySelector("[data-close-sub]").addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.querySelectorAll("input[name=sub-which], input[name=sub-city]").forEach(function (i) { i.addEventListener("change", update); });
+    dlg.querySelectorAll("[data-sub]").forEach(function (a) { a.addEventListener("click", function () { beacon("sub_" + a.dataset.sub); }); });
+    dlg.querySelector("[data-sub-copy]").addEventListener("click", function () {
+      var input = dlg.querySelector("[data-sub-url]"), btn = this;
+      (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject()).catch(function () { input.select(); document.execCommand("copy"); });
+      btn.textContent = "Copied ✓"; setTimeout(function () { btn.textContent = "Copy link"; }, 1800);
+      beacon("sub_copy");
+    });
+  })();
+</script>

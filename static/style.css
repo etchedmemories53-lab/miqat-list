@@ -434,3 +434,21 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tbar:first-child .tbar-tip { left: 0; transform: none; }
 .tbar:last-child .tbar-tip { left: auto; right: 0; transform: none; }
 .tchart.dense .tchart-plot { gap: 1px; }
+
+/* "Add to my calendar" (subscribe to the .ics feed) */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ts-sub { flex-basis: 100%; }
+.btn.sub-open { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: var(--fs-sm); }
+.sub-dialog h3 { margin: 0 0 4px; }
+.sub-opts { border: 0; padding: 0; margin: var(--sp-md) 0; display: grid; gap: var(--sp-sm); }
+.sub-opts label { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; cursor: pointer; }
+.sub-opts .sub-city { padding-top: var(--sp-sm); border-top: 1px solid var(--border); }
+.sub-btns { display: grid; gap: var(--sp-sm); }
+.btn.sub-btn { display: flex; align-items: center; gap: 12px; justify-content: flex-start; text-align: left; border-radius: var(--r-md, 12px);
+  background: var(--surface); color: var(--fg); border-color: var(--border); padding: 10px 14px; }
+.btn.sub-btn:hover { border-color: var(--accent); }
+.btn.sub-btn b { display: block; font-weight: 700; }
+.btn.sub-btn small { display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
+.sub-ic { font-size: 1.4rem; }
+.sub-copy { display: flex; gap: var(--sp-sm); margin: var(--sp-md) 0 var(--sp-sm); }
+.sub-copy input { flex: 1; min-width: 0; font-size: var(--fs-xs); }
