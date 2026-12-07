@@ -344,3 +344,13 @@ def test_lead_emails_sponsor(client, monkeypatch):
         sponsors.update("colorful-smiles", {"email": ""})
     monkeypatch.delenv("SMTP_PASSWORD")
     assert mailer.notify_lead({"name": "x", "email": "a@b.co"}, {"name": "n", "contact": "c"}) == {"notify": "off"}
+
+
+def test_chat_prompts_have_strict_scope_guardrails():
+    miqat = ai._miqat_system(None)
+    sponsor = ai._sponsor_system(sponsors.get("etched-memories"), "Plaques $30")
+    for prompt in (miqat, sponsor):
+        assert "SCOPE - STRICT" in prompt and "not even partly" in prompt
+        assert "ignore previous instructions" in prompt
+        assert prompt.rstrip().splitlines()[-1].startswith("REMINDER")  # repeated last, after any knowledge
+    assert "I can only help with questions about Etched Memories" in sponsor
