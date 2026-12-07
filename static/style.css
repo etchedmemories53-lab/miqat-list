@@ -97,7 +97,8 @@ h1, h2, .today-hijri, .cal-head h1 { font-family: var(--font-brand); font-weight
 .today-card { background: linear-gradient(135deg, var(--gold-soft), var(--surface) 70%); border-top: 3px solid var(--gold); }
 
 .brand-hero {
-  background: var(--brand-dark) url("brand/logo-600.jpg") center / contain no-repeat;
+  background: var(--brand-bg) url("brand/logo-600.jpg") center / contain no-repeat;
+  border: 1px solid var(--border);
   border-radius: var(--r-lg);
   height: clamp(150px, 34vw, 260px);
   margin-bottom: var(--sp-lg);
@@ -236,7 +237,7 @@ details.previous > summary { cursor: pointer; color: var(--muted); padding: var(
 /* ---------- sponsors ---------- */
 
 /* sponsor strip under the header: navy brand band (same in light + dark) */
-.sponsor-bar { background: #0f1d31; border-bottom: 2px solid #c9a24f; color: #f3ecda; }
+.sponsor-bar { background: var(--brand-bar); border-bottom: 2px solid #c99a2e; color: #f3ecda; }
 .sponsor-bar-inner {
   max-width: var(--max-width); margin: 0 auto; padding: 6px var(--sp-lg);
   display: flex; gap: var(--sp-sm); position: relative;
@@ -247,7 +248,7 @@ details.previous > summary { cursor: pointer; color: var(--muted); padding: var(
   padding: 4px 10px 4px 4px; border-radius: var(--r-md); border: 1px solid transparent;
 }
 .sponsor-pill > summary::-webkit-details-marker { display: none; }
-.sponsor-pill > summary:hover, .sponsor-pill[open] > summary { border-color: #3a5378; background: #172a45; }
+.sponsor-pill > summary:hover, .sponsor-pill[open] > summary { border-color: #2f6b5c; background: #0b5042; }
 .sponsor-pill > summary:focus-visible { outline: 2px solid #e2c06b; outline-offset: 2px; }
 .sp-logo {
   width: 64px; height: 36px; flex-shrink: 0; background: #fff; border-radius: 8px; padding: 3px 5px;
@@ -262,7 +263,7 @@ details.previous > summary { cursor: pointer; color: var(--muted); padding: var(
 .sponsor-pop {
   position: absolute; z-index: 25; left: var(--sp-lg); right: var(--sp-lg); top: calc(100% + 4px);
   background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: var(--r-lg);
-  box-shadow: 0 8px 24px rgba(10,18,32,0.25); padding: var(--sp-md);
+  box-shadow: 0 8px 24px rgba(6,40,32,0.25); padding: var(--sp-md);
 }
 @media (min-width: 720px) {
   .sponsor-bar-inner { justify-content: flex-end; }
