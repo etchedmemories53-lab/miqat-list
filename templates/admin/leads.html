@@ -24,7 +24,10 @@
         <h3 style="margin:0;flex:1">{{ l.name }} · <a href="{{ ('mailto:' if '@' in l.contact else 'tel:') ~ l.contact }}">{{ l.contact }}</a></h3>
         <span class="pill">{{ l.status }}</span>
       </div>
-      <div class="muted small">{{ names.get(l.sponsor_id, l.sponsor_id) }} · {{ l.created_at.strftime('%d %b %Y %H:%M') if l.created_at }} UTC · via {{ l.source }}</div>
+      <div class="muted small">{{ names.get(l.sponsor_id, l.sponsor_id) }} · {{ l.created_at.strftime('%d %b %Y %H:%M') if l.created_at }} UTC · via {{ l.source }}
+        {% if l.notify == 'sent' %} · ✉ emailed {{ l.notified_to }}
+        {% elif l.notify == 'failed' %} · <span style="color:var(--danger)" title="{{ l.notify_error }}">✉ email failed</span>
+        {% elif l.notify == 'no recipient' %} · ✉ not emailed (sponsor has no email){% endif %}</div>
       {% if l.interest %}<p><b>Interested in:</b> {{ l.interest }}</p>{% endif %}
       {% if l.notes %}<p><b>Notes:</b> {{ l.notes }}</p>{% endif %}
       {% if l.transcript %}

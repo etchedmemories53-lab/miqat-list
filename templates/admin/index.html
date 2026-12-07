@@ -10,6 +10,7 @@
       <p class="card-title">Leads</p>
       <div class="today-hijri">{{ new_leads }}</div>
       <div class="muted">new, not yet contacted</div>
+      <div class="muted small">{% if mail_enabled %}✉ Email alerts on: each lead is emailed to its sponsor's address.{% else %}✉ Email alerts off (SMTP_PASSWORD not set).{% endif %}</div>
       <p><a class="btn" href="{{ url_for('admin.leads', status='new') }}">View new leads</a></p>
     </section>
     <section class="card">

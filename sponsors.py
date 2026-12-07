@@ -278,7 +278,7 @@ def add_lead(sponsor_id: str, name: str, contact: str, interest: str = "", notes
     if not name or not contact:
         raise ValueError("A lead needs a name and a phone number or email.")
     ref = db.client().collection(db.LEADS).document()
-    ref.set({
+    lead = {
         "sponsor_id": sponsor_id,
         "name": name,
         "contact": contact,
@@ -288,8 +288,22 @@ def add_lead(sponsor_id: str, name: str, contact: str, interest: str = "", notes
         "transcript": (transcript or [])[-20:],
         "status": "new",
         "created_at": _now(),
-    })
+    }
+    ref.set(lead)
+    # email the sponsor; the lead is already saved whatever happens here
+    import mailer
+    result = mailer.notify_lead(get(sponsor_id, include_inactive=True) or {"name": sponsor_id}, lead, _admin_leads_url())
+    if result.get("notify") != "off":
+        ref.update(result)
     return ref.id
+
+
+def _admin_leads_url() -> str:
+    try:
+        from flask import has_request_context, request
+        return request.url_root.rstrip("/") + "/admin/leads" if has_request_context() else ""
+    except Exception:
+        return ""
 
 
 def list_leads(sponsor_id: Optional[str] = None, status: Optional[str] = None, limit: int = 500) -> list[dict]:

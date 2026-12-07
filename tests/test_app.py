@@ -291,3 +291,56 @@ def test_calendar_month_grid_and_week_view(client):
     cross = client.get("/calendar?view=week&d=2025-03-31&priority=1").get_data(as_text=True)
     assert "Mar 30 – Apr 5, 2025" in cross
     assert client.get("/calendar?view=week&d=garbage").status_code == 200
+
+
+class FakeSMTP:
+    sent = []
+    fail = False
+
+    def __init__(self, host, port, timeout=None):
+        self.host = host
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def starttls(self):
+        pass
+
+    def login(self, user, pw):
+        if FakeSMTP.fail:
+            raise OSError("535 bad credentials")
+
+    def send_message(self, msg):
+        FakeSMTP.sent.append(msg)
+
+
+def test_lead_emails_sponsor(client, monkeypatch):
+    import mailer
+    monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setenv("SMTP_USER", "sender@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "app-password")
+    sponsors.update("colorful-smiles", {"email": "owner@example.com"})
+    FakeSMTP.sent, FakeSMTP.fail = [], False
+    try:
+        r = client.post("/api/v1/sponsors/colorful-smiles/leads",
+                        json={"name": "Mail Test", "contact": "visitor@example.com", "interest": "Henna"})
+        assert r.status_code == 200
+        msg = FakeSMTP.sent[-1]
+        assert msg["To"] == "owner@example.com" and "Mail Test" in msg["Subject"]
+        assert "visitor@example.com" in msg["Reply-To"] and "Henna" in msg.get_content()
+        assert "/admin/leads" in msg.get_content()
+        lead = next(l for l in sponsors.list_leads("colorful-smiles") if l["name"] == "Mail Test")
+        assert lead["notify"] == "sent" and lead["notified_to"] == "owner@example.com"
+
+        FakeSMTP.fail = True  # SMTP down: lead still saved, failure recorded
+        assert client.post("/api/v1/sponsors/colorful-smiles/leads",
+                           json={"name": "Mail Fail", "contact": "+1 555 0100"}).status_code == 200
+        lead = next(l for l in sponsors.list_leads("colorful-smiles") if l["name"] == "Mail Fail")
+        assert lead["notify"] == "failed" and "535" in lead["notify_error"]
+    finally:
+        sponsors.update("colorful-smiles", {"email": ""})
+    monkeypatch.delenv("SMTP_PASSWORD")
+    assert mailer.notify_lead({"name": "x", "email": "a@b.co"}, {"name": "n", "contact": "c"}) == {"notify": "off"}

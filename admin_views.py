@@ -12,6 +12,7 @@ from flask import Blueprint, Response, abort, flash, redirect, render_template, 
 import ai
 import auth
 import db
+import mailer
 import miqaats
 import sponsors
 from hijri import MONTH_NAMES
@@ -50,7 +51,7 @@ def index():
         s["knowledge_count"] = len(k)
         s["knowledge_chars"] = sum(x.get("chars", 0) for x in k)
     return render_template("admin/index.html", sponsors=rows, new_leads=sponsors.count_new_leads(),
-                           ai_enabled=ai.enabled(), model=ai.MODEL, miqaat_count=len(miqaats.all_rows()))
+                           ai_enabled=ai.enabled(), mail_enabled=mailer.enabled(), model=ai.MODEL, miqaat_count=len(miqaats.all_rows()))
 
 
 # ---------------------------------------------------------------- sponsors + knowledge
