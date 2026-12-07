@@ -3,6 +3,13 @@ name: Deploy MumineenMiqats to Cloud Run
 # This file only exists on the `public` branch. master keeps its own
 # deploy.yml (the Chicago miqat-list app) - each branch's workflow only runs
 # for pushes to that branch, so the two never deploy each other.
+#
+# Both apps live in the same GCP project (etched-memories-app) and share the
+# repo-level GitHub variables for auth (Workload Identity Federation - no
+# stored key), region and Artifact Registry repo. Everything that keeps
+# MumineenMiqats separate is pinned below: its own Cloud Run service, its own
+# runtime service account (Firestore access limited to its own database) and
+# its own named Firestore database.
 on:
   push:
     branches: [public]
@@ -10,28 +17,20 @@ on:
 
 env:
   SERVICE_NAME: mumineen-miqats
+  PROJECT_ID: etched-memories-app
+  FIRESTORE_DATABASE: mumineen-miqats
+  RUNTIME_SERVICE_ACCOUNT: mumineen-miqats-runtime@etched-memories-app.iam.gserviceaccount.com
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # All vars/secrets below come from the GitHub Environment "public"
-    # (Settings > Environments > public), NOT the repo-level ones master uses,
-    # so this can never deploy into the Chicago project.
-    environment: public
     permissions:
       contents: read
-      id-token: write # Workload Identity Federation - no stored key
+      id-token: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Refuse to deploy into the wrong project
-        run: |
-          if [ -z "${{ vars.GCP_PROJECT_ID }}" ] || [ "${{ vars.GCP_PROJECT_ID }}" = "etched-memories-app" ]; then
-            echo "GCP_PROJECT_ID must be set on the 'public' environment to the MumineenMiqats project." >&2
-            exit 1
-          fi
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
@@ -45,7 +44,6 @@ jobs:
       - name: Build and push image
         env:
           REGION: ${{ vars.GCP_REGION }}
-          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           REPOSITORY: ${{ vars.GCP_AR_REPOSITORY }}
         run: |
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
@@ -55,26 +53,29 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
       # Public site: --allow-unauthenticated. Admin pages are gated by the
-      # app's own Google sign-in (ALLOWED_EMAILS). The Gemini key and other
-      # secrets come from Secret Manager in the MumineenMiqats project.
+      # app's own Google sign-in. Secrets (incl. this app's own Gemini key)
+      # come from Secret Manager, never from GitHub.
+      # ALLOWED_EMAILS is deliberately NOT set here (the repo-level variable
+      # is the Chicago app's list): it lives on the service itself and the
+      # default env-var merge strategy keeps it. Change it with
+      #   gcloud run services update mumineen-miqats --region us-central1 \
+      #     --update-env-vars "^|^ALLOWED_EMAILS=a@x.com,b@y.com"
       - name: Deploy to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ vars.GCP_REGION }}
-          project_id: ${{ vars.GCP_PROJECT_ID }}
+          project_id: ${{ env.PROJECT_ID }}
           image: ${{ env.IMAGE }}
           flags: >-
             --allow-unauthenticated
-            --service-account=${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+            --service-account=${{ env.RUNTIME_SERVICE_ACCOUNT }}
             --cpu=1 --memory=512Mi --min-instances=0 --max-instances=5 --timeout=120
           env_vars: |
-            GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}
-            GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
-            ALLOWED_EMAILS=${{ vars.ALLOWED_EMAILS }}
-            GEMINI_MODEL=${{ vars.GEMINI_MODEL || 'gemini-3.5-flash' }}
-            CHAT_LIMIT_PER_HOUR=${{ vars.CHAT_LIMIT_PER_HOUR || '30' }}
-            CHAT_LIMIT_PER_DAY=${{ vars.CHAT_LIMIT_PER_DAY || '3000' }}
+            GOOGLE_CLOUD_PROJECT=${{ env.PROJECT_ID }}
+            FIRESTORE_DATABASE=${{ env.FIRESTORE_DATABASE }}
+            GOOGLE_CLIENT_ID=3857401997-dhb9bk0jiugd1bpjrjd1t3vrv1pnon16.apps.googleusercontent.com
+            GEMINI_MODEL=gemini-3.5-flash
           secrets: |
             SECRET_KEY=mumineen-app-secret-key:latest
             GOOGLE_CLIENT_SECRET=mumineen-google-client-secret:latest

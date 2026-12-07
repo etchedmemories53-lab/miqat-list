@@ -2,7 +2,8 @@
 
 > This is the **`public` branch**. `master` is the separate Chicago Jamaat
 > miqat-list (Niyaz management) app. The two never merge, and each branch's
-> `deploy.yml` deploys only itself, to its own GCP project.
+> `deploy.yml` deploys only itself: a separate Cloud Run service and Firestore
+> database in the same GCP project (`etched-memories-app`).
 
 A public, no-sign-in Dawoodi Bohra miqaat calendar:
 
@@ -71,10 +72,12 @@ rarely changes and the site is public.
 ## Gemini
 
 - The app uses its **own** key (`GEMINI_API_KEY`, stored in Secret Manager
-  in the MumineenMiqats project), never the Etched Memories keys. In the
+  as `mumineen-gemini-api-key`), never the Etched Memories keys. In the
   Cloud Console, restrict the key to the Generative Language API and set a
   budget alert.
-- The model is set by `GEMINI_MODEL` (default `gemini-3.5-flash`).
+- The model is set by `GEMINI_MODEL` (default `gemini-3.5-flash`). When it
+  is busy or out of quota, the app falls back to `GEMINI_FALLBACK_MODELS`
+  (default `gemini-3.5-flash-lite,gemini-flash-latest`).
 - Abuse limits: `CHAT_LIMIT_PER_HOUR` per visitor per chat (default 30) and
   `CHAT_LIMIT_PER_DAY` for everyone combined (default 3000). Messages are
   capped at 1,500 characters, and only the last 16 are sent.
@@ -99,23 +102,33 @@ docker compose -p mumineen-miqats run --rm test      # test suite against the em
 - `GOOGLE_CLIENT_ID=` is blank on purpose: an existing `.env` belongs to the
   Chicago app, so its value is overridden here.
 
-## Deploy (new GCP project)
+## Deploy
 
-1. Create the GCP project, link billing, then run
-   `PROJECT_ID=<id> ./gcp/setup.sh`.
-2. Create an OAuth client (Web application) in that project. Add the
-   redirect URI `https://<cloud-run-url>/auth/callback`.
-3. In GitHub, go to **Settings > Environments** and create **`public`**
-   (limited to the `public` branch). Add the variables the script prints.
-   They must go on the environment, not at repo level, because repo-level
-   variables belong to the Chicago app.
-4. Add the Gemini key and OAuth client secret to Secret Manager (the
-   commands are printed by the script).
-5. Push the `public` branch. This runs `.github/workflows/deploy.yml`.
-6. Seed once against the project:
-   `GOOGLE_CLOUD_PROJECT=<id> python scripts/seed_firestore.py`
-   (using your own gcloud ADC). Re-running is safe: sponsors an admin has
-   edited are left alone.
+Live at https://mumineen-miqats-3857401997.us-central1.run.app (Cloud Run
+service `mumineen-miqats`, us-central1, project `etched-memories-app`).
+Pushing the `public` branch runs `.github/workflows/deploy.yml`. It reuses
+master's repo-level GitHub variables for Workload Identity, region and
+Artifact Registry, and pins everything that keeps this app separate:
+
+- **Firestore:** the named database `mumineen-miqats` (env
+  `FIRESTORE_DATABASE`). The Chicago app uses `(default)`.
+- **Runtime service account:** `mumineen-miqats-runtime@` with
+  `roles/datastore.user`, limited by an IAM condition to that database only.
+- **Secrets (Secret Manager):** `mumineen-app-secret-key`,
+  `mumineen-gemini-api-key`, `mumineen-google-client-secret`.
+- **OAuth:** the Chicago app's OAuth client. Add
+  `<service-url>/auth/callback` to its redirect URIs.
+- **`ALLOWED_EMAILS`** is set on the service, not in the workflow:
+  `gcloud run services update mumineen-miqats --region us-central1 --update-env-vars "^|^ALLOWED_EMAILS=a@x.com,b@y.com"`
+
+Seed once with your own gcloud ADC. Re-running is safe: sponsors an admin has
+edited are left alone.
+
+```bash
+docker run --rm -v $HOME/.config/gcloud:/root/.config/gcloud:ro \
+  -e GOOGLE_CLOUD_PROJECT=etched-memories-app -e FIRESTORE_DATABASE=mumineen-miqats \
+  <image> python scripts/seed_firestore.py
+```
 
 ## Credits
 
