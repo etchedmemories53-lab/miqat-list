@@ -31,6 +31,7 @@
     {%- endif -%}
   {%- endmacro %}
 
+  <div class="sticky-top">
   <header class="topnav">
     <div class="topnav-bar">
       <a class="brand" href="{{ url_for('index') }}">
@@ -55,7 +56,7 @@
       {% for s in sponsors_list %}
         <details class="sponsor-pill">
           <summary>
-            {% if s.logo %}<img src="{{ url_for('static', filename=s.logo) }}" alt="" width="28" height="28">{% endif %}
+            {% if s.logo %}<span class="sp-logo"><img src="{{ url_for('static', filename=s.logo) }}" alt=""></span>{% endif %}
             <span class="sp-text"><span class="sp-role">{{ s.role }}</span><span class="sp-name">{{ s.name }}</span></span>
             <svg class="sp-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
@@ -71,6 +72,7 @@
     </div>
   </div>
   {% endif %}
+  </div>
 
   <main>
     {% with messages = get_flashed_messages(with_categories=true) %}
