@@ -93,7 +93,7 @@ def test_api(client):
     assert len(client.get("/api/v1/months/2025/2").get_json()) == 28
     assert client.get("/api/v1/days/2025-13-01").status_code == 400
     assert client.get("/api/v1/cities/nearest?lat=41.88&lon=-87.63").get_json()["name"]
-    assert {s["id"] for s in client.get("/api/v1/sponsors").get_json()} == {"etched-memories", "colorful-smiles"}
+    assert {s["id"] for s in client.get("/api/v1/sponsors").get_json()} == {"etched-memories", "colorful-smiles", "minuteman-press-orland-park"}
     assert client.get("/api/v1/miqaats/search?q=ashura").get_json()
 
 
@@ -364,8 +364,8 @@ def test_feedback_note_in_footer(client):
 
 def test_sponsor_bar_rotates_one_at_a_time(client):
     html = client.get("/").get_data(as_text=True)
-    assert html.count('<div class="sp-slide ') == 2 and html.count('class="sp-slide active"') == 1
-    assert html.count('<button type="button" class="sp-dot') == 2 and "data-sponsor-rotator" in html
+    assert html.count('<div class="sp-slide ') == 3 and html.count('class="sp-slide active"') == 1
+    assert html.count('<button type="button" class="sp-dot') == 3 and "data-sponsor-rotator" in html
     assert "Shitabi gifts" in html and "Bridal henna" in html  # one-line offer per sponsor
 
 
@@ -424,3 +424,18 @@ def test_outbound_links_carry_click_tracking(client):
         assert "sendBeacon" in html
     finally:
         sponsors.update("colorful-smiles", {"whatsapp": ""})
+
+
+def test_minuteman_press_sponsor_page_and_content_loader(client):
+    import sponsor_content
+
+    sid = "minuteman-press-orland-park"
+    db_ref = __import__("db").client().collection("sponsors").document(sid)
+    db_ref.delete()  # the loader must create a brand-new sponsor from the seed definition
+    sponsors.invalidate()
+    sponsor_content.load(sid)
+    html = client.get(f"/sponsors/{sid}").get_data(as_text=True)
+    assert "Minuteman Press Orland Park" in html and "Wedding Invitations &amp; Cards" in html
+    assert "mailto:mmporland@minutemanpress.com" in html and "sponsors/minuteman-press-orland-park.png" in html
+    assert "9226 W 159th Street" in sponsors.knowledge_text(sid)
+    assert "Custom envelopes" in client.get("/").get_data(as_text=True)  # in the rotating bar

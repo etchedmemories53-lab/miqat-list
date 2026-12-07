@@ -214,10 +214,67 @@ No sales tax has been charged on past bookings.
 }
 
 
+MM = "https://minuteman.com/us/locations/il/orland-park/"
+
+CONTENT["minuteman-press-orland-park"] = {
+    "details": {
+        "email": "mmporland@minutemanpress.com",
+        "phone": "+1 708-403-8210",
+        "website_url": MM,
+        "tagline": "Wedding cards · Invitations · Custom envelopes | Eid & greeting cards · Business cards · Flyers | Banners · Signs · Custom apparel",
+    },
+    "knowledge": [
+        ("About Minuteman Press Orland Park", """\
+Minuteman Press of Orland Park is a full-service marketing, graphic design, print and production company, locally owned and operated, serving Orland Park and nearby communities (Homer Glen, Orland Hills, Tinley Park, Mokena, Frankfort, New Lenox) for over 25 years.
+Address: 9226 W 159th Street, Orland Park, IL 60462
+Phone: 708-403-8210  Email: mmporland@minutemanpress.com
+Website: https://minuteman.com/us/locations/il/orland-park/ (get a free quote and send files online)
+Hours: Monday-Friday 9:00 am - 5:00 pm; closed Saturday and Sunday (and Memorial Day).
+
+What they print and make
+- Weddings and celebrations: wedding invitations and cards, custom printed envelopes, invitations for any occasion (nikah, walima, aqiqah, birthdays, majlis/jaman invitations), greeting and holiday cards (e.g. Eid cards), table tents, menus, tickets, gift certificates.
+- Stationery and business: business cards (including embossed), letterhead, envelopes, notepads/memo pads, forms, checks, stamps, labels and magnets, presentation folders, calendars.
+- Marketing: flyers, brochures, postcards, rack cards, sell sheets, booklets, books, yearbooks, posters.
+- Mailing: direct mail, Every Door Direct Mail (EDDM), variable data printing, mailing lists.
+- Signs and large format: banners, pull-up banners, posters, yard signs, window, wall and floor graphics, vehicle graphics, stickers and decals, feather/teardrop flags, trade show supplies.
+- Promotional products and apparel: pens, drinkware, bags, corporate gifts, plaques and awards (laser engraving), t-shirts, polos, sweatshirts, caps, outerwear - apparel printing and embroidery.
+- Graphic design: their designers can design it for you; or pick a ready-made template and personalise it; or upload your own print-ready file.
+- Online custom shop: 450+ products with no minimum order (t-shirts, hoodies, mugs, pens, bags...).
+
+Ordering and payment
+- Free quotes: ask here and the team will get back to you, or use "Get a Quote" on the website, or call.
+- Volume discounts: yes, on many products - the larger the quantity, the bigger the savings.
+- Deposit: in most cases a 50% deposit is required on orders; web-store orders are paid in full before production.
+- Pick-up at the Orland Park store is available.
+
+Not published - do NOT guess; offer to have the team get in touch with a quote: prices for any item, turnaround times, paper/card stock options, shipping costs.
+"""),
+    ],
+    "products": [
+        {"name": "Wedding Invitations & Cards", "price": "Free quote", "icon": "💍", "url": MM, "note": "Nikah, walima & reception cards"},
+        {"name": "Custom Printed Envelopes", "price": "Free quote", "icon": "✉️", "url": MM, "note": "Names, return address, logos"},
+        {"name": "Invitations for Any Occasion", "price": "Free quote", "icon": "💌", "url": MM, "note": "Aqiqah, birthdays, majlis & events"},
+        {"name": "Eid & Greeting Cards", "price": "Free quote", "icon": "🌙", "url": MM, "note": "Holiday and greeting cards"},
+        {"name": "Business Cards & Stationery", "price": "Free quote", "icon": "🪪", "url": MM, "note": "Including embossed cards, letterhead"},
+        {"name": "Flyers, Brochures & Booklets", "price": "Free quote", "icon": "📄", "url": MM, "note": "Volume discounts available"},
+        {"name": "Banners & Signs", "price": "Free quote", "icon": "🪧", "url": MM, "note": "Banners, yard signs, window graphics"},
+        {"name": "Custom Apparel", "price": "Free quote", "icon": "👕", "url": MM, "note": "T-shirts, polos, caps · printed or embroidered"},
+        {"name": "Promotional Products", "price": "Free quote", "icon": "🎁", "url": MM, "note": "Pens, mugs, bags, plaques & awards"},
+        {"name": "Graphic Design", "price": "Free quote", "icon": "🎨", "url": MM, "note": "Let their designers create it for you"},
+    ],
+}
+
+
 def load(sponsor_id: str) -> None:
     c = CONTENT[sponsor_id]
     if not sponsors.get(sponsor_id, include_inactive=True):
-        sys.exit(f"Sponsor {sponsor_id!r} not found - run the seed first.")
+        import seed_firestore  # a new sponsor: create it from the seed definition first
+        seed = seed_firestore.SPONSORS.get(sponsor_id)
+        if not seed:
+            sys.exit(f"Sponsor {sponsor_id!r} not found - add it to scripts/seed_firestore.py.")
+        db.client().collection(db.SPONSORS).document(sponsor_id).set({k: v for k, v in seed.items() if k != "knowledge"})
+        sponsors.invalidate()
+        print(f"Created sponsor {sponsor_id}.")
     sponsors.update(sponsor_id, c["details"])
     titles = {t for t, _ in c["knowledge"]}
     for k in sponsors.list_knowledge(sponsor_id):

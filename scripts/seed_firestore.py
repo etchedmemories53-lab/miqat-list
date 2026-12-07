@@ -1,4 +1,4 @@
-"""Idempotent seed: miqaats, priorities and the two sponsors -> Firestore.
+"""Idempotent seed: miqaats, priorities and the sponsors -> Firestore.
 
 Run against the local emulator (docker compose run --rm seed) or, with real
 GCP credentials, against the MumineenMiqats project. Deterministic document
@@ -73,6 +73,26 @@ SPONSORS = {
                     "drawing lessons (group or private), sand art and spin art.\n"
                     "Website: https://www.colorfulsmiles.org\n"
                     "Prices, availability and service areas: not loaded yet - offer to have the team get in touch.",
+        }],
+    },
+    "minuteman-press-orland-park": {
+        "name": "Minuteman Press Orland Park",
+        "role": "Sponsored by",
+        "order": 3,
+        "tagline": "Wedding cards · Invitations · Custom envelopes | Eid & greeting cards · Business cards · Flyers | Banners · Signs · Custom apparel",
+        "description": "Full-service printing, design and promotional products in Orland Park, IL - serving the community for over 25 years.",
+        "website_url": "https://minuteman.com/us/locations/il/orland-park/",
+        "logo": "sponsors/minuteman-press-orland-park.png",
+        "email": "mmporland@minutemanpress.com", "phone": "+1 708-403-8210", "whatsapp": "",
+        "greeting": "Salaam! I'm the Minuteman Press Orland Park assistant. Ask me about wedding cards, invitations, envelopes, banners or any printing job.",
+        "lead_prompt": "Would you like Minuteman Press Orland Park to get in touch with a quote? Just share your name and a phone number or email.",
+        "active": True,
+        "chat_enabled": True,
+        "knowledge": [{
+            "title": "Starter notes (replace with real details)",
+            "text": "Minuteman Press Orland Park: printing, graphic design and promotional products.\n"
+                    "Address: 9226 W 159th Street, Orland Park, IL 60462. Phone: 708-403-8210.\n"
+                    "Prices: not loaded yet - offer to have the team get in touch.",
         }],
     },
 }
