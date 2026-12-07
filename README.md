@@ -75,9 +75,12 @@ rarely changes and the site is public.
   as `mumineen-gemini-api-key`), never the Etched Memories keys. In the
   Cloud Console, restrict the key to the Generative Language API and set a
   budget alert.
-- The model is set by `GEMINI_MODEL` (default `gemini-3.5-flash`). When it
+- The key is kept on the **free tier on purpose** (no billing account), so a
+  leaked key can never run up a bill - Google just refuses calls over quota.
+- The model is set by `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, which has
+  the biggest free quota). When it
   is busy or out of quota, the app falls back to `GEMINI_FALLBACK_MODELS`
-  (default `gemini-3.5-flash-lite,gemini-flash-latest`).
+  (default `gemini-flash-latest,gemini-3.5-flash`).
 - Abuse limits: `CHAT_LIMIT_PER_HOUR` per visitor per chat (default 30) and
   `CHAT_LIMIT_PER_DAY` for everyone combined (default 3000). Messages are
   capped at 1,500 characters, and only the last 16 are sent.

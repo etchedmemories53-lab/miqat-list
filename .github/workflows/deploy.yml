@@ -75,7 +75,7 @@ jobs:
             GOOGLE_CLOUD_PROJECT=${{ env.PROJECT_ID }}
             FIRESTORE_DATABASE=${{ env.FIRESTORE_DATABASE }}
             GOOGLE_CLIENT_ID=3857401997-dhb9bk0jiugd1bpjrjd1t3vrv1pnon16.apps.googleusercontent.com
-            GEMINI_MODEL=gemini-3.5-flash
+            GEMINI_MODEL=gemini-3.5-flash-lite
             SMTP_USER=etched.memories53@gmail.com
           secrets: |
             SECRET_KEY=mumineen-app-secret-key:latest

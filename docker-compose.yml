@@ -21,7 +21,7 @@ services:
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       DEV_LOGIN_EMAIL: ${DEV_LOGIN_EMAIL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     depends_on:
       - firestore-emulator
 
