@@ -219,3 +219,24 @@ def test_home_filters_and_csv(client):
     assert len(rows) > 50 and all(",1 - " in row for row in rows[1:])
     assert "miqaats-1446H-p1-Mumbai.csv" in r.headers["Content-Disposition"]
     assert client.get("/download.csv?year=99999").status_code == 400
+
+
+def test_busy_model_retries_then_falls_back(monkeypatch):
+    from google.genai import errors, types
+
+    seen = []
+
+    class Busy:
+        def generate_content(self, model, contents, config):
+            seen.append(model)
+            if model == ai.MODELS[0]:
+                raise errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+            part = types.Part(text="ok from fallback")
+            return SimpleNamespace(candidates=[SimpleNamespace(content=types.Content(role="model", parts=[part]))],
+                                   usage_metadata=None)
+
+    monkeypatch.setattr(ai, "_gemini", lambda: SimpleNamespace(models=Busy()))
+    monkeypatch.setattr(ai.time, "sleep", lambda s: None)
+    out = ai.ask_miqat([{"role": "user", "text": "hi"}])
+    assert out["reply"] == "ok from fallback" and out["model"] == ai.MODELS[1]
+    assert seen == [ai.MODELS[0], ai.MODELS[0], ai.MODELS[1]]

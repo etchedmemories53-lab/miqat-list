@@ -33,6 +33,9 @@ MAX_TURNS = 16
 MAX_MESSAGE_CHARS = 1500
 MAX_TOOL_STEPS = 6
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+# Tried in order when the main model is busy (503 "high demand" / 429).
+FALLBACK_MODELS = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-flash-latest,gemini-2.5-flash").split(",") if m.strip()]
+MODELS = [MODEL] + [m for m in FALLBACK_MODELS if m != MODEL]
 
 FEATURE_MIQAT = "Ask about Miqat"
 
@@ -130,10 +133,45 @@ def clean_messages(messages) -> list[dict]:
     return out
 
 
+class _Transient(Exception):
+    """Gemini was busy/unavailable (429/5xx) - worth retrying or trying another model."""
+
+
+def _is_transient(exc: Exception) -> bool:
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        return False
+    return code == 429 or 500 <= code < 600
+
+
 def run_chat(feature: str, system: str, messages: list[dict], tools: list[Tool],
              max_output_tokens: int = 1200) -> dict:
     """Runs one assistant turn, executing any tool calls Gemini makes.
-    Returns {"reply": str, "tools_used": [names]}."""
+    Returns {"reply": str, "tools_used": [names], "model": str}.
+
+    Gemini models sometimes return 503 "high demand" or 429. Each model gets
+    a second try after a short pause, then the whole turn is re-run on the
+    next model in MODELS (a turn is never resumed on a different model, since
+    its thought signatures only apply to the model that produced them).
+    """
+    last: Exception | None = None
+    for model in MODELS:
+        for attempt in range(2):
+            try:
+                result = _run_turn(model, feature, system, messages, tools, max_output_tokens)
+                return {**result, "model": model}
+            except _Transient as exc:
+                last = exc
+                log.warning("gemini %s busy (attempt %d): %s", model, attempt + 1, exc)
+                if attempt == 0:
+                    time.sleep(1.5)
+    raise ChatUnavailable("The assistant is very busy right now. Please try again in a minute.") from last
+
+
+def _run_turn(model: str, feature: str, system: str, messages: list[dict], tools: list[Tool],
+              max_output_tokens: int) -> dict:
     from google.genai import types
 
     client = _gemini()
@@ -158,12 +196,14 @@ def run_chat(feature: str, system: str, messages: list[dict], tools: list[Tool],
     for _step in range(MAX_TOOL_STEPS + 1):
         started = time.monotonic()
         try:
-            resp = client.models.generate_content(model=MODEL, contents=contents, config=config)
+            resp = client.models.generate_content(model=model, contents=contents, config=config)
         except Exception as exc:
-            _record_usage(feature, MODEL, None, int((time.monotonic() - started) * 1000), False, str(exc))
+            _record_usage(feature, model, None, int((time.monotonic() - started) * 1000), False, str(exc))
+            if _is_transient(exc):
+                raise _Transient(str(exc)[:200]) from exc
             log.exception("gemini call failed")
             raise ChatUnavailable("Sorry, the assistant couldn't answer just now. Please try again.") from exc
-        _record_usage(feature, MODEL, resp, int((time.monotonic() - started) * 1000), True)
+        _record_usage(feature, model, resp, int((time.monotonic() - started) * 1000), True)
 
         candidate = (resp.candidates or [None])[0]
         parts = (candidate.content.parts if candidate and candidate.content else None) or []
