@@ -28,10 +28,16 @@ class ForeignKeyError(ValueError):
 
 
 def client() -> firestore.Client:
+    """FIRESTORE_DATABASE picks a named database: in production this app has
+    its own database ("mumineen-miqats") inside the etched-memories-app
+    project, so it never shares data with the Chicago miqat-list app, which
+    uses that project's (default) database."""
     global _client
     if _client is None:
         project = os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get("GCLOUD_PROJECT")
-        _client = firestore.Client(project=project) if project else firestore.Client()
+        database = os.environ.get("FIRESTORE_DATABASE") or None
+        kwargs = {k: v for k, v in (("project", project), ("database", database)) if v}
+        _client = firestore.Client(**kwargs)
     return _client
 
 
