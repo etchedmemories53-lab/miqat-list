@@ -1,5 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#b5651d"/>
-  <path d="M300 112a152 152 0 1 0 108 236A124 124 0 1 1 300 112z" fill="#fff8ee"/>
-  <path d="M352 150l11 31 32 1-25 20 9 31-27-18-27 18 9-31-25-20 32-1z" fill="#fff8ee"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Small-size mark redrawn from the MumineenMiqat logo: gold ogee arch, mosque and dune. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0d48a"/><stop offset="1" stop-color="#c49a45"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0f1d31"/>
+  <path d="M10.5 57 C9 41 13 31 23 23.5 C28 19.8 30.8 15 32 8 C33.2 15 36 19.8 41 23.5 C51 31 55 41 53.5 57"
+        fill="none" stroke="url(#g)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20.5 52 V33 h-1.4 v-2.2 h1.4 v-2.6 a2.4 2.4 0 0 1 4.8 0 v2.6 h1.4 v2.2 h-1.4 V52 z" fill="#5b86bd"/>
+  <path d="M22.9 23.6 v2.4" stroke="#5b86bd" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M28 51 C28 41.5 33.5 38.5 37.5 38.5 C41.5 38.5 47 41.5 47 51 z" fill="#5b86bd"/>
+  <path d="M37.5 33 v5" stroke="url(#g)" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M15 54.5 C24 48.5 36 47.5 50 51.5" fill="none" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/>
 </svg>

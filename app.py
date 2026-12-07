@@ -227,11 +227,11 @@ def sponsor_page(sponsor_id: str):
 def manifest():
     data = {
         "name": APP_NAME, "short_name": APP_NAME, "start_url": "/", "display": "standalone",
-        "background_color": "#fafaf8", "theme_color": "#b5651d",
+        "background_color": "#000000", "theme_color": "#0f1d31",
         "icons": [
             {"src": url_for("static", filename="icon-192.png"), "sizes": "192x192", "type": "image/png"},
             {"src": url_for("static", filename="icon-512.png"), "sizes": "512x512", "type": "image/png"},
-            {"src": url_for("static", filename="icon-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": url_for("static", filename="icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }
     resp = jsonify(data)

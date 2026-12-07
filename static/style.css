@@ -45,11 +45,14 @@ main {
   font-weight: 700; font-size: var(--fs-lg);
   color: var(--fg); text-decoration: none;
 }
-.brand img { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.brand img { width: 32px; height: 32px; border-radius: 8px; }
+.wordmark { font-family: var(--font-brand); font-weight: 600; letter-spacing: 0.04em; font-size: 1.05rem; }
+.wordmark b { color: var(--gold); font-weight: 700; }
+h1, h2, .today-hijri, .cal-head h1 { font-family: var(--font-brand); font-weight: 600; letter-spacing: 0.01em; }
 .nav-links { display: none; gap: var(--sp-lg); margin-left: auto; }
 .nav-link { color: var(--muted); text-decoration: none; font-size: var(--fs-sm); font-weight: 500; }
 .nav-link:hover, .nav-link.active { color: var(--fg); }
-.nav-link.active { box-shadow: inset 0 -2px 0 var(--accent); padding-bottom: 2px; }
+.nav-link.active { box-shadow: inset 0 -2px 0 var(--gold); padding-bottom: 2px; }
 .nav-tools { display: flex; align-items: center; gap: var(--sp-sm); margin-left: auto; }
 .theme-toggle {
   border: 1px solid var(--border); background: var(--surface); color: var(--fg);
@@ -91,7 +94,16 @@ main {
 }
 .card-title { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 var(--sp-sm); font-weight: 700; }
 
-.today-card { background: linear-gradient(135deg, var(--accent-soft), var(--surface) 70%); }
+.today-card { background: linear-gradient(135deg, var(--gold-soft), var(--surface) 70%); border-top: 3px solid var(--gold); }
+
+.brand-hero {
+  background: var(--brand-dark) url("brand/logo-600.jpg") center / contain no-repeat;
+  border-radius: var(--r-lg);
+  height: clamp(150px, 34vw, 260px);
+  margin-bottom: var(--sp-lg);
+  box-shadow: var(--shadow-card);
+}
+@media (min-resolution: 2dppx) { .brand-hero { background-image: url("brand/logo.jpg"); } }
 .today-hijri { font-size: var(--fs-xxl); font-weight: 700; line-height: 1.15; }
 .today-greg { color: var(--muted); margin-top: var(--sp-xs); }
 .sun-row { display: flex; gap: var(--sp-lg); margin-top: var(--sp-md); flex-wrap: wrap; font-size: var(--fs-sm); }
@@ -105,7 +117,7 @@ main {
 .next-list li { display: flex; justify-content: space-between; gap: var(--sp-md); padding: var(--sp-sm) 0; border-bottom: 1px solid var(--border); }
 .next-list li:last-child { border-bottom: 0; }
 .next-when { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; text-align: right; }
-.pill { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: var(--r-pill); padding: 1px 8px; font-size: var(--fs-xs); font-weight: 700; }
+.pill { display: inline-block; background: var(--gold-soft); color: var(--gold); border-radius: var(--r-pill); padding: 1px 8px; font-size: var(--fs-xs); font-weight: 700; }
 
 /* ---------- filters ---------- */
 
@@ -185,7 +197,7 @@ details.previous > summary { cursor: pointer; color: var(--muted); padding: var(
 .cal th { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; padding: var(--sp-xs); text-transform: uppercase; }
 .cal td { vertical-align: top; border: 1px solid var(--border); height: 6.5rem; padding: var(--sp-xs); background: var(--surface); }
 .cal td.empty { background: transparent; border-color: transparent; }
-.cal td.today { background: var(--today); outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal td.today { background: var(--today); outline: 2px solid var(--gold); outline-offset: -2px; }
 .cal .num { display: flex; justify-content: space-between; align-items: baseline; gap: 2px; }
 .cal .num b { font-size: var(--fs-md); }
 .cal .num span { font-size: var(--fs-xs); color: var(--muted); }
@@ -259,5 +271,5 @@ table.data th { color: var(--muted); font-weight: 600; }
 .row > * { flex: 1; min-width: 10rem; }
 .knowledge-text { white-space: pre-wrap; max-height: 10rem; overflow: auto; background: var(--surface-alt); border-radius: var(--r-md); padding: var(--sp-sm); font-size: var(--fs-xs); }
 .meter { height: 8px; background: var(--surface-alt); border-radius: var(--r-pill); overflow: hidden; }
-.meter > span { display: block; height: 100%; background: var(--accent); }
+.meter > span { display: block; height: 100%; background: var(--gold); }
 .meter.warn > span { background: var(--danger); }

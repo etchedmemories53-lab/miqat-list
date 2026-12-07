@@ -1,28 +1,40 @@
 /* Design tokens - mirrors design/tokens.json (the source the mobile apps use).
-   Change a value in both places. */
+   Change a value in both places. Brand: navy + gold from the MumineenMiqat logo. */
+
+@font-face {
+  font-family: "Cinzel";
+  src: url("fonts/Cinzel.ttf") format("truetype");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
-  --bg: #fafaf8;
+  --bg: #f7f4ec;
   --surface: #ffffff;
-  --surface-alt: #f3f0ea;
-  --fg: #1a1a1a;
-  --muted: #6b6b6b;
-  --border: #e0ddd6;
-  --accent: #b5651d;
+  --surface-alt: #efe9db;
+  --fg: #13233a;
+  --muted: #5f6b7a;
+  --border: #e2dccd;
+  --accent: #1b365d;        /* navy - buttons, links, active */
   --accent-fg: #ffffff;
-  --accent-soft: #f6eadf;
-  --p1: #b5651d;
-  --p2: #4f7a5a;
-  --p3: #8a8378;
-  --today: #fff6e8;
+  --accent-soft: #e6ecf4;
+  --gold: #b8913a;
+  --gold-soft: #f6ecd3;
+  --p1: #b8913a;
+  --p2: #3f6ea5;
+  --p3: #8d8a82;
+  --today: #f8f0dc;
   --danger: #b3261e;
   --success: #2e7d4f;
+  --brand-dark: #000000;    /* logo banner / splash background (the logo is on pure black) */
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-brand: "Cinzel", "Trajan Pro", Georgia, "Times New Roman", serif;
   --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 1rem; --fs-lg: 1.125rem; --fs-xl: 1.375rem; --fs-xxl: 1.75rem;
   --sp-xs: 4px; --sp-sm: 8px; --sp-md: 12px; --sp-lg: 16px; --sp-xl: 24px; --sp-xxl: 32px;
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);
+  --shadow-card: 0 1px 2px rgba(10,18,32,0.06), 0 2px 8px rgba(10,18,32,0.05);
   --max-width: 900px;
   --nav-h: 56px;
   --tabbar-h: 64px;
@@ -30,14 +42,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #16140f; --surface: #1f1c16; --surface-alt: #2a261f; --fg: #ece8df; --muted: #9a9488;
-    --border: #33302a; --accent: #e0973f; --accent-fg: #16140f; --accent-soft: #3a2a18;
-    --p1: #e0973f; --p2: #8fbf99; --p3: #a39c90; --today: #2b2214; --danger: #f2766b; --success: #7cc79a;
+    --bg: #0a1220; --surface: #111c2e; --surface-alt: #1a2740; --fg: #ede6d3; --muted: #9aa3b2;
+    --border: #243250; --accent: #d6b25e; --accent-fg: #0a1220; --accent-soft: #2a2717;
+    --gold: #d6b25e; --gold-soft: #2a2717;
+    --p1: #d6b25e; --p2: #7da3d6; --p3: #9a978f; --today: #1d2233; --danger: #f2766b; --success: #7cc79a;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #16140f; --surface: #1f1c16; --surface-alt: #2a261f; --fg: #ece8df; --muted: #9a9488;
-  --border: #33302a; --accent: #e0973f; --accent-fg: #16140f; --accent-soft: #3a2a18;
-  --p1: #e0973f; --p2: #8fbf99; --p3: #a39c90; --today: #2b2214; --danger: #f2766b; --success: #7cc79a;
+  --bg: #0a1220; --surface: #111c2e; --surface-alt: #1a2740; --fg: #ede6d3; --muted: #9aa3b2;
+  --border: #243250; --accent: #d6b25e; --accent-fg: #0a1220; --accent-soft: #2a2717;
+  --gold: #d6b25e; --gold-soft: #2a2717;
+  --p1: #d6b25e; --p2: #7da3d6; --p3: #9a978f; --today: #1d2233; --danger: #f2766b; --success: #7cc79a;
 }

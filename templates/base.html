@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <meta name="description" content="Dawoodi Bohra miqaats and urus for any Hijri year, with sunrise and sunset for your city.">
-  <meta name="theme-color" content="#b5651d">
+  <meta name="theme-color" content="#0f1d31">
   <link rel="manifest" href="{{ url_for('manifest') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
@@ -35,7 +35,7 @@
     <div class="topnav-bar">
       <a class="brand" href="{{ url_for('index') }}">
         <img src="{{ url_for('static', filename='icon.svg') }}" alt="">
-        {{ app_name }}
+        <span class="wordmark">Mumineen<b>Miqats</b></span>
       </a>
       <nav class="nav-links" aria-label="Main">
         <a href="{{ url_for('index') }}" class="nav-link {{ 'active' if ep == 'index' }}">Home</a>
