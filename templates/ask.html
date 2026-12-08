@@ -9,7 +9,7 @@
   {% if not chat_enabled %}<p class="flash error">The assistant isn't switched on yet. Please check back soon.</p>{% endif %}
   <div class="chat" data-chat data-endpoint="{{ url_for('api_ask') }}" data-city-id="{{ city.id if city else '' }}" data-store="ask">
     <div class="chat-log" data-log>
-      <div class="msg assistant">Salaam! Ask me about any miqaat or urus. For example: “When is Lailat al-Qadr this year?”</div>
+      <div class="msg assistant">Salaam! Ask me about any miqat. For example: “When is Lailat al-Qadr this year?”</div>
     </div>
     <div class="suggestions" data-suggestions>
       <button type="button">When is the next Miqat?</button>
