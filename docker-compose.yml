@@ -12,6 +12,8 @@ services:
     build: .
     ports:
       - "8081:8080"   # 8081 so it can run beside the Chicago miqat-list on 8080
+    volumes:
+      - ./static/uploads:/app/static/uploads   # uploaded product photos (local only; prod uses MEDIA_BUCKET)
     environment:
       FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
       GOOGLE_CLOUD_PROJECT: mumineen-miqats-local

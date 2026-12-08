@@ -489,3 +489,40 @@ def test_subscribe_dialog_and_counts(client):
     client.get("/login")
     html = client.get("/admin/traffic").get_data(as_text=True)
     assert "Calendar subscriptions" in html and "Google Calendar" in html
+
+
+def test_product_photo_upload_is_cleaned_and_stored(client, tmp_path, monkeypatch):
+    import io as _io
+    from PIL import Image
+    import media
+    monkeypatch.setattr(media, "LOCAL_DIR", str(tmp_path))
+    buf = _io.BytesIO()
+    Image.new("RGBA", (1200, 400), (200, 30, 30, 255)).save(buf, "PNG")
+    out = Image.open(_io.BytesIO(media.clean_image(buf.getvalue())))
+    assert out.format == "JPEG" and out.size == (900, 900)  # squared + resized
+    with pytest.raises(ValueError):
+        media.clean_image(b"<script>alert(1)</script>")
+
+    sid = "etched-memories"
+    sponsors.add_product(sid, {"name": "Photo Test", "image_url": "/static/sponsors/products/colorful-smiles/henna.jpg"})
+    try:
+        pid = sponsors._products(sid)[-1]["id"]
+        client.get("/login")
+        client.get("/admin/")
+        with client.session_transaction() as s:
+            token = s["csrf_token"]
+        r = client.post(f"/admin/sponsors/{sid}/products/{pid}", content_type="multipart/form-data",
+                        data={"csrf_token": token, "action": "save", "name": "Photo Test", "image_url": "",
+                              "photo": (_io.BytesIO(buf.getvalue()), "shot.png")})
+        assert r.status_code == 302
+        url = sponsors._products(sid)[-1]["image_url"]
+        assert url.startswith(f"/static/uploads/products/{sid}/") and url.endswith(".jpg")
+        assert (tmp_path / url.removeprefix("/static/uploads/")).exists()
+        # saving without a new photo keeps a /static/ image link (it was refused by type=url before)
+        client.post(f"/admin/sponsors/{sid}/products/{pid}", data={"csrf_token": token, "action": "save",
+                    "name": "Photo Test", "image_url": url})
+        assert sponsors._products(sid)[-1]["image_url"] == url
+        assert 'name="photo"' in client.get(f"/admin/sponsors/{sid}").get_data(as_text=True)
+    finally:
+        for p in sponsors._products(sid):
+            sponsors.delete_product(sid, p["id"])

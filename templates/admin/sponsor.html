@@ -61,18 +61,21 @@
   </div>
 
   <h2 id="products">Showcase products</h2>
-  <p class="muted small">Shown as cards on the {{ s.name }} page, in this order, and added to the chat's knowledge. Use image and product links from the website (right-click the photo → Copy image address).</p>
+  <p class="muted small">Shown as cards on the {{ s.name }} page, in this order, and added to the chat's knowledge. Upload a photo (it is cleaned up for you: squared, resized and compressed) or paste an image link from the website. Click <b>Save</b> after choosing a photo.</p>
   {% for p in s.products or [] %}
-    <form method="post" action="{{ url_for('admin.product_update', sponsor_id=s.id, product_id=p.id) }}" class="card product-edit">
+    <form method="post" action="{{ url_for('admin.product_update', sponsor_id=s.id, product_id=p.id) }}" class="card product-edit" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      {% if p.image_url %}<img src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<div class="product-noimg"></div>{% endif %}
+      <div class="product-photo">
+        {% if p.image_url %}<img src="{{ p.image_url }}" alt="" loading="lazy" data-photo-preview>{% else %}<div class="product-noimg" data-photo-preview>{{ p.icon or "" }}</div>{% endif %}
+        <label class="btn ghost small photo-pick">{{ "Change photo" if p.image_url else "Upload photo" }}<input type="file" name="photo" accept="image/*" class="sr-only" data-photo-input></label>
+      </div>
       <div>
         <div class="row">
           <label>Name <input type="text" name="name" value="{{ p.name }}" required></label>
           <label>Price <input type="text" name="price" value="{{ p.price or '' }}" placeholder="$15.00"></label>
         </div>
         <div class="row">
-          <label>Image URL <input type="url" name="image_url" value="{{ p.image_url or '' }}"></label>
+          <label>Image URL <small class="muted">(or upload a photo)</small> <input type="text" name="image_url" value="{{ p.image_url or '' }}"></label>
           <label>Product link <input type="url" name="url" value="{{ p.url or '' }}"></label>
         </div>
         <div class="row">
@@ -88,7 +91,7 @@
       </div>
     </form>
   {% endfor %}
-  <form method="post" action="{{ url_for('admin.product_add', sponsor_id=s.id) }}" class="card">
+  <form method="post" action="{{ url_for('admin.product_add', sponsor_id=s.id) }}" class="card" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <h3>Add a product</h3>
     <div class="row">
@@ -96,7 +99,8 @@
       <label>Price <input type="text" name="price" placeholder="$15.00"></label>
     </div>
     <div class="row">
-      <label>Image URL <input type="url" name="image_url" placeholder="https://…"></label>
+      <label>Photo <input type="file" name="photo" accept="image/*"></label>
+      <label>…or image URL <input type="text" name="image_url" placeholder="https://…"></label>
       <label>Product link <input type="url" name="url" placeholder="https://…"></label>
     </div>
     <div class="row">
@@ -136,4 +140,22 @@
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="chat_enabled" {{ 'checked' if s.get('chat_enabled', True) }}> “Ask us anything” chat on</label>
     <button class="btn" type="submit">Save details</button>
   </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Show the chosen photo straight away, before Save.
+  document.querySelectorAll("[data-photo-input]").forEach(input => input.addEventListener("change", () => {
+    const file = input.files[0], box = input.closest(".product-photo");
+    if (!file || !box) return;
+    let img = box.querySelector("img[data-photo-preview]");
+    if (!img) {
+      img = document.createElement("img");
+      img.dataset.photoPreview = "";
+      box.querySelector("[data-photo-preview]").replaceWith(img);
+    }
+    img.src = URL.createObjectURL(file);
+    input.closest("label").firstChild.textContent = "Photo chosen - click Save ";
+  }));
+</script>
 {% endblock %}

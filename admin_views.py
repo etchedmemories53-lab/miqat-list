@@ -13,6 +13,7 @@ import ai
 import auth
 import db
 import mailer
+import media
 import miqaats
 import sponsors
 from hijri import MONTH_NAMES
@@ -128,12 +129,21 @@ def knowledge_delete(sponsor_id: str, knowledge_id: str):
     return redirect(url_for("admin.sponsor", sponsor_id=sponsor_id))
 
 
+def _with_photo(sponsor_id: str) -> dict:
+    """The product form, with image_url pointing at an uploaded photo when one was chosen."""
+    fields = request.form.to_dict()
+    photo = request.files.get("photo")
+    if photo and photo.filename:
+        fields["image_url"] = media.save_product_image(sponsor_id, photo.read())
+    return fields
+
+
 @bp.post("/sponsors/<sponsor_id>/products")
 def product_add(sponsor_id: str):
     if not sponsors.get(sponsor_id, include_inactive=True):
         abort(404)
     try:
-        sponsors.add_product(sponsor_id, request.form)
+        sponsors.add_product(sponsor_id, _with_photo(sponsor_id))
         flash("Product added.")
     except ValueError as e:
         flash(str(e), "error")
@@ -150,7 +160,7 @@ def product_update(sponsor_id: str, product_id: str):
         elif action in ("up", "down"):
             sponsors.move_product(sponsor_id, product_id, -1 if action == "up" else 1)
         else:
-            sponsors.update_product(sponsor_id, product_id, request.form)
+            sponsors.update_product(sponsor_id, product_id, _with_photo(sponsor_id))
             flash("Product saved.")
     except ValueError as e:
         flash(str(e), "error")
