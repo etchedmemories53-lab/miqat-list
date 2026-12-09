@@ -77,6 +77,7 @@ jobs:
             GOOGLE_CLIENT_ID=3857401997-dhb9bk0jiugd1bpjrjd1t3vrv1pnon16.apps.googleusercontent.com
             GEMINI_MODEL=gemini-3.5-flash-lite
             MEDIA_BUCKET=mumineen-miqats-media
+            GOOGLE_SITE_VERIFICATION=7DhdWk22Agh9riachYTtLjXFKdKwFeR1E8dC2h0CeKw
             SMTP_USER=etched.memories53@gmail.com
           secrets: |
             SECRET_KEY=mumineen-app-secret-key:latest
