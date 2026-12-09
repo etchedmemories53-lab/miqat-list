@@ -54,3 +54,35 @@ def allow(kind: str, ip: str) -> tuple[bool, str]:
     except Exception:  # never block a visitor because the counter itself failed
         return True, ""
     return True, ""
+
+
+# ---------------------------------------------------------------- per-visitor request limit (pages + API)
+# A cheap in-memory counter per worker process (no Firestore write per request).
+# It stops one client from hogging the site; it isn't exact across instances,
+# which is fine - each instance protects itself. Floods at the network level are
+# absorbed by Google's front end before they get here.
+
+import threading  # noqa: E402
+import time  # noqa: E402
+
+REQUESTS_PER_MIN = int(os.environ.get("RATE_LIMIT_PER_MIN", "120"))
+_MAX_TRACKED = 50_000  # memory cap; past it the window just resets early
+_lock = threading.Lock()
+_window = 0
+_counts: dict[str, int] = {}
+
+
+def hit(ip: str) -> int:
+    """Count one request from ip in the current minute; returns seconds to wait (0 = allowed)."""
+    global _window
+    now = time.time()
+    minute = int(now // 60)
+    with _lock:
+        if minute != _window or len(_counts) > _MAX_TRACKED:
+            _window = minute
+            _counts.clear()
+        n = _counts.get(ip, 0) + 1
+        _counts[ip] = n
+    if n > REQUESTS_PER_MIN:
+        return max(1, 60 - int(now % 60))
+    return 0

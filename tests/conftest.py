@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 os.environ.setdefault("SECRET_KEY", "test")
 os.environ.setdefault("AI_USAGE_DISABLED", "1")
+os.environ.setdefault("RATE_LIMIT_PER_MIN", "1000000")  # the suite makes many requests a minute; one test lowers it
 os.environ["ALLOWED_EMAILS"] = "admin@example.com"
 os.environ["DEV_LOGIN_EMAIL"] = "admin@example.com"
 os.environ.pop("GEMINI_API_KEY", None)

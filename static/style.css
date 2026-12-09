@@ -495,3 +495,27 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 .seo-table td.seo-date { width: 1%; }
 .seo-date b, .seo-date time { display: block; white-space: nowrap; }
 .seo-date time { color: var(--muted); font-size: var(--fs-xs); }
+
+/* ---------------------------------------------------------------- /api docs */
+.api-facts { list-style: none; padding: 0 !important; display: grid; gap: 6px; }
+.api-facts b { display: inline-block; min-width: 7.5em; }
+.api-facts code, .api-docs td code { word-break: break-all; }
+.api-toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: var(--sp-md) 0; }
+.api-op { padding: 0; margin: var(--sp-sm) 0; }
+.api-op > summary { cursor: pointer; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; list-style: none; }
+.api-op > summary::-webkit-details-marker { display: none; }
+.api-op[open] > summary { border-bottom: 1px solid var(--border); }
+.api-op > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.api-op > :last-child { margin-bottom: 12px; }
+.api-method { font: 700 var(--fs-xs)/1 var(--font); padding: 4px 7px; border-radius: var(--r-sm); color: #fff; background: #2e7d5b; }
+.api-method.m-post { background: #a8642a; }
+.api-path { font-weight: 600; word-break: break-all; }
+.api-sum { color: var(--muted); font-size: var(--fs-sm); }
+.api-try { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-sm); margin-top: var(--sp-md); }
+.api-try label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); font-weight: 600; }
+.api-run, .api-try .api-out { grid-column: 1 / -1; }
+.api-run { display: flex; align-items: center; gap: var(--sp-sm); flex-wrap: wrap; }
+.api-url { word-break: break-all; }
+.api-out { max-height: 420px; overflow: auto; background: var(--surface-alt); border-radius: var(--r-sm); padding: 10px; font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-word; }
+.api-op > table.api-params { width: calc(100% - 24px); }
+.api-try input, .api-try select { width: 100%; box-sizing: border-box; }

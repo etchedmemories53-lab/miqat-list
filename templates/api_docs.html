@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Mumineen Miqats API - free Dawoodi Bohra miqaat calendar data{% endblock %}
+{% block description %}Free JSON API for the Dawoodi Bohra miqaat calendar (Misri calendar): miqaats by day, month or Hijri year, upcoming miqaats, search, cities with sunrise and sunset, and an iCalendar feed. No key needed.{% endblock %}
+{% block canonical %}{{ url_for('api_docs', _external=True) }}{% endblock %}
+
+{% block content %}
+<article class="seo-page api-docs">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › API</nav>
+  <h1>{{ spec.info.title }}</h1>
+  <p class="lead">Free, read-only miqaat calendar data as JSON - no key or sign-up. Try any call below.</p>
+  <ul class="api-facts">
+    <li><b>Base URL</b> <code>{{ spec.servers[0].url }}</code></li>
+    <li><b>Format</b> JSON (UTF-8); dates are <code>YYYY-MM-DD</code>; Hijri months are numbered 1-12.</li>
+    <li><b>Limit</b> about {{ limit }} requests a minute per visitor; past that you get <code>429</code> with a <code>Retry-After</code> header. Please cache what you can.</li>
+    <li><b>Browser use</b> allowed from any website (CORS) for the read-only calls.</li>
+    <li><b>OpenAPI</b> <a href="{{ url_for('api_openapi') }}">openapi.json</a> - import into Swagger, Postman or an AI tool.</li>
+  </ul>
+
+  <nav class="api-toc" aria-label="Sections">
+    {% for tag, ops in groups %}<a href="#{{ tag.name|lower|replace(' ', '-') }}">{{ tag.name }}</a>{% endfor %}
+  </nav>
+
+  {% for tag, ops in groups %}
+    <section id="{{ tag.name|lower|replace(' ', '-') }}">
+      <h2>{{ tag.name }}</h2>
+      <p class="muted">{{ tag.description }}</p>
+      {% for op in ops %}
+        <details class="card api-op" id="op-{{ op.path|replace('/', '-')|replace('{', '')|replace('}', '')|replace('.', '-') }}">
+          <summary><span class="api-method m-{{ op.method|lower }}">{{ op.method }}</span> <code class="api-path">{{ op.path }}</code> <span class="api-sum">{{ op.summary }}</span></summary>
+          <p>{{ op.description }}</p>
+          {% if op.parameters %}
+            <table class="seo-table api-params">
+              <thead><tr><th scope="col">Parameter</th><th scope="col">Description</th></tr></thead>
+              <tbody>
+              {% for p in op.parameters %}
+                <tr><td><code>{{ p.name }}</code>{% if p.required %} <span class="pill">required</span>{% endif %}<br><span class="muted small">{{ p.in }}{% if p.schema.enum %} · {{ p.schema.enum|join(' | ') }}{% endif %}</span></td>
+                    <td>{{ p.description }}{% if p.example is defined %} <span class="muted">e.g. <code>{{ p.example }}</code></span>{% endif %}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          {% endif %}
+
+          {% if op['x-try-it'] %}
+            <form class="api-try" data-try data-path="{{ op.path }}">
+              {% for p in op.parameters %}
+                <label>{{ p.name }}
+                  {% if p.schema.enum %}
+                    <select name="{{ p.name }}" data-in="{{ p.in }}">{% if not p.required and p.example is not defined %}<option value="">(any)</option>{% endif %}{% for v in p.schema.enum %}<option {{ 'selected' if p.example == v }}>{{ v }}</option>{% endfor %}</select>
+                  {% else %}
+                    <input name="{{ p.name }}" data-in="{{ p.in }}" value="{{ p.example if p.example is defined and (p.required or p.in == 'path' or p.name == 'count') else '' }}" {{ 'required' if p.required }} placeholder="{{ p.example if p.example is defined else '' }}">
+                  {% endif %}
+                </label>
+              {% endfor %}
+              <div class="api-run"><button class="btn" type="submit">Try it</button> <a class="api-url muted small" href="#" target="_blank" rel="noopener" hidden></a></div>
+              <pre class="api-out" hidden aria-live="polite"></pre>
+            </form>
+          {% elif op.requestBody %}
+            <p class="muted small">Request body (JSON):</p>
+            <pre class="api-out">{{ op.requestBody.content['application/json'].example|tojson(indent=2) }}</pre>
+          {% endif %}
+        </details>
+      {% endfor %}
+    </section>
+  {% endfor %}
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // "Try it": build the URL from the form and show the live response.
+  document.querySelectorAll("[data-try]").forEach(form => {
+    const out = form.querySelector(".api-out"), link = form.querySelector(".api-url");
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      let path = form.dataset.path;
+      const query = new URLSearchParams();
+      form.querySelectorAll("[data-in]").forEach(el => {
+        const v = el.value.trim();
+        if (el.dataset.in === "path") path = path.replace("{" + el.name + "}", encodeURIComponent(v));
+        else if (v) query.set(el.name, v);
+      });
+      const url = path + (query.toString() ? "?" + query : "");
+      link.href = url; link.textContent = location.origin + url; link.hidden = false;
+      out.hidden = false; out.textContent = "Loading…";
+      try {
+        const r = await fetch(url, {headers: {Accept: "application/json, text/calendar"}});
+        const text = await r.text();
+        let body = text;
+        try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+        const max = 6000;
+        out.textContent = `HTTP ${r.status}\n\n` + (body.length > max ? body.slice(0, max) + `\n\n… ${body.length - max} more characters - open the link above for the full response` : body);
+      } catch (err) {
+        out.textContent = "Request failed: " + err;
+      }
+    });
+  });
+  // open the section a #link points at
+  const target = location.hash && document.querySelector(location.hash);
+  if (target && target.tagName === "DETAILS") target.open = true;
+</script>
+{% endblock %}

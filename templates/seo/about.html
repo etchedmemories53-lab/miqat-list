@@ -37,7 +37,7 @@
     <a href="https://github.com/sffjunkie/astral" target="_blank" rel="noopener">astral</a> library from the city's coordinates and time zone.</p>
 
   <h2 id="api">Free data API</h2>
-  <p>The same data is available as JSON, free and without a key, for apps and AI assistants:</p>
+  <p>The same data is available as JSON, free and without a key, for apps and AI assistants. See the <a href="{{ url_for('api_docs') }}">API docs</a> to try every call, or the <a href="{{ url_for('api_openapi') }}">OpenAPI file</a>. The main ones:</p>
   <ul class="seo-api">
     <li><code>GET {{ url_for('api_year', hijri_year=this_year, _external=True) }}</code> - every miqaat in a Hijri year (add <code>?priority=1</code> for main miqaats only)</li>
     <li><code>GET {{ url_for('api_upcoming', _external=True) }}</code> - the next miqaats from today</li>

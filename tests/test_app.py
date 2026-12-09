@@ -577,3 +577,47 @@ def test_discoverability_pages_sitemap_robots_and_api(client):
     cat = client.get("/api/v1/miqaats").get_json()
     lq = next(c for c in cat if c["title"] == "Lailat al-Qadr")
     assert lq["hijri_dates"][0]["night"] and lq["page_url"].endswith("/miqaats/lailat-al-qadr")
+
+
+def test_api_docs_page_openapi_and_every_example_works(client):
+    from urllib.parse import urlencode
+
+    spec = client.get("/api/v1/openapi.json").get_json()
+    assert spec["openapi"].startswith("3.1") and spec["servers"][0]["url"] == "http://localhost"
+    docs = client.get("/api").get_data(as_text=True)
+    for path, methods in spec["paths"].items():
+        assert path in docs
+        for method, op in methods.items():
+            if method != "get" or not op["x-try-it"]:
+                continue
+            url, query = path, {}
+            for p in op["parameters"]:
+                if p["in"] == "path":
+                    url = url.replace("{" + p["name"] + "}", str(p["example"]))
+                elif p.get("required"):
+                    query[p["name"]] = p["example"]
+            r = client.get(url + ("?" + urlencode(query) if query else ""))
+            assert r.status_code == 200, (url, r.status_code)
+    assert "/admin" not in str(spec["paths"]) and "/api/v1/t" not in spec["paths"]  # not documented
+    r = client.get("/api/v1/priorities")
+    assert r.headers["Access-Control-Allow-Origin"] == "*"
+    assert "Access-Control-Allow-Origin" not in client.get("/").headers
+
+
+def test_per_visitor_rate_limit(client, monkeypatch):
+    import ratelimit
+    monkeypatch.setattr(ratelimit, "REQUESTS_PER_MIN", 3)
+    monkeypatch.setattr(ratelimit, "_counts", {})
+    monkeypatch.setattr(ratelimit, "_window", int(__import__("time").time() // 60))
+    for _ in range(3):
+        assert client.get("/api/v1/priorities").status_code == 200
+    r = client.get("/api/v1/priorities")
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) >= 1 and "Too many requests" in r.get_json()["error"]
+    page = client.get("/about")
+    assert page.status_code == 429 and "Slow down" in page.get_data(as_text=True)
+    assert client.get("/calendar.ics?miqaats=main").status_code == 200  # calendar apps share addresses: exempt
+    assert client.get("/healthz").status_code == 200
+    monkeypatch.setattr(ratelimit, "_counts", {})
+    client.get("/login")  # signed-in admins aren't limited
+    for _ in range(4):
+        assert client.get("/about").status_code == 200

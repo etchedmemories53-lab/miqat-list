@@ -20,6 +20,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import admin_views
 import ai
+import apidocs
 import auth
 import cities
 import miqaats
@@ -93,7 +94,29 @@ def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    if request.method == "GET" and (request.path.startswith("/api/v1/") or request.path == "/calendar.ics"):
+        # read-only public data: other sites and apps may call it from the browser (no cookies involved)
+        resp.headers.setdefault("Access-Control-Allow-Origin", "*")
     return resp
+
+
+# Not counted against the per-visitor limit: static files, the health check, and the
+# calendar feed (Google/Outlook fetch every subscriber's feed from a few shared addresses).
+RATE_LIMIT_EXEMPT = ("static", "healthz", "calendar_feed")
+
+
+@app.before_request
+def limit_requests():
+    if request.endpoint in RATE_LIMIT_EXEMPT or (auth.current_user() or {}).get("is_admin"):
+        return None
+    wait = ratelimit.hit(ratelimit.client_ip(request))
+    if not wait:
+        return None
+    headers = {"Retry-After": str(wait)}
+    if request.path.startswith("/api/"):
+        return jsonify({"error": f"Too many requests - please wait {wait} seconds."}), 429, headers
+    return render_template("message.html", title="Slow down a little",
+                           message=f"Too many requests from your connection. Please try again in {wait} seconds."), 429, headers
 
 
 @app.after_request
@@ -464,7 +487,8 @@ def sitemap():
             (url_for("ask_page", _external=True), "monthly", "0.7"),
             (url_for("miqaat_list", _external=True), "weekly", "0.9"),
             (url_for("calendar_sync", _external=True), "monthly", "0.8"),
-            (url_for("about", _external=True), "monthly", "0.5")]
+            (url_for("about", _external=True), "monthly", "0.5"),
+            (url_for("api_docs", _external=True), "monthly", "0.5")]
     this_year = seo.current_hijri_year()
     urls += [(url_for("miqaat_page", key=f"{y}h", _external=True), "weekly", "0.9" if y in (this_year, this_year + 1) else "0.6")
              for y in seo.year_range()]
@@ -492,6 +516,19 @@ def not_found(_e):
 
 def _api_city() -> dict | None:
     return cities.get_city(request.args.get("city_id"))
+
+
+@app.get("/api")
+def api_docs():
+    spec = apidocs.spec(url_for("index", _external=True))
+    return render_template("api_docs.html", spec=spec, groups=apidocs.grouped(spec), limit=ratelimit.REQUESTS_PER_MIN)
+
+
+@app.get("/api/v1/openapi.json")
+def api_openapi():
+    resp = jsonify(apidocs.spec(url_for("index", _external=True)))
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 @app.get("/api/v1/today")

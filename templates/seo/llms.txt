@@ -13,6 +13,8 @@ Dates are calculated with the Misri tabular calendar (30-year cycle, 11 Kabisa y
 - [How the dates are calculated]({{ url_for('about', _external=True) }}): calendar method, data source, corrections
 
 ## Data (JSON, free, no key)
+- [API docs]({{ url_for('api_docs', _external=True) }}): every endpoint, with a "Try it" button
+- [OpenAPI 3.1]({{ url_for('api_openapi', _external=True) }}): machine-readable description of the API
 - [Year]({{ url_for('api_year', hijri_year=this_year, _external=True) }}): all miqaats in a Hijri year; `?priority=1` for main miqaats only
 - [Upcoming]({{ url_for('api_upcoming', _external=True) }}): next miqaats from today; `?count=`, `?priority=`
 - [Date]({{ url_for('api_day', iso_date='2027-12-25', _external=True) }}): Hijri date and miqaats on a Gregorian date (YYYY-MM-DD)
