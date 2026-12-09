@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Dawoodi Bohra Miqaat Calendar {{ hijri_year }}H ({{ first.year }}{% if last.year != first.year %}–{{ last.year }}{% endif %}) | Mumineen Miqats{% endblock %}
+{% block description %}All {{ count }} Dawoodi Bohra miqaats in {{ hijri_year }}H ({{ first.strftime('%B %-d, %Y') }} – {{ last.strftime('%B %-d, %Y') }}): Hijri and Gregorian dates for every miqaat, urus and wiladat, month by month.{% endblock %}
+{% block canonical %}{{ url_for('miqaat_page', key=hijri_year ~ 'h', _external=True) }}{% endblock %}
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "Dawoodi Bohra Miqaat calendar " ~ hijri_year ~ "H",
+  "description": "Dates of every Dawoodi Bohra miqaat in Hijri year " ~ hijri_year ~ " (" ~ first.isoformat() ~ " to " ~ last.isoformat() ~ "), with Hijri and Gregorian dates, computed with the Misri (Fatimi) tabular calendar.",
+  "url": url_for('miqaat_page', key=hijri_year ~ 'h', _external=True),
+  "temporalCoverage": first.isoformat() ~ "/" ~ last.isoformat(),
+  "isAccessibleForFree": true,
+  "creator": {"@type": "Organization", "name": "Mumineen Miqats", "url": url_for('index', _external=True)},
+  "distribution": [
+    {"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": url_for('api_year', hijri_year=hijri_year, _external=True)},
+    {"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": url_for('download_csv', year=hijri_year, priority='', _external=True)},
+    {"@type": "DataDownload", "encodingFormat": "text/calendar", "contentUrl": url_for('calendar_feed', miqaats='all', _external=True)}
+  ]
+}|tojson }}
+</script>
+{% endblock %}
+
+{% block content %}
+<article class="seo-page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › <a href="{{ url_for('miqaat_list') }}">Miqaats</a> › {{ hijri_year }}H</nav>
+  <h1>Dawoodi Bohra Miqaat Calendar {{ hijri_year }}H</h1>
+  <p class="lead">Hijri year {{ hijri_year }} runs from <b>{{ first.strftime('%A, %B %-d, %Y') }}</b> to <b>{{ last.strftime('%A, %B %-d, %Y') }}</b>.
+    Below are all {{ count }} miqaats of the year, with their Hijri and Gregorian dates. Night miqaats are observed on the evening of the date shown.</p>
+
+  <p class="seo-actions">
+    <a class="btn" href="{{ url_for('index', year=hijri_year, priority='') }}#list">Open in the app</a>
+    <a class="btn ghost" href="{{ url_for('calendar_sync') }}">Add to my calendar</a>
+    <a class="btn ghost" href="{{ url_for('download_csv', year=hijri_year, priority='') }}">⇩ CSV</a>
+  </p>
+
+  {% for month_name, days in months %}
+    <section class="seo-month">
+      <h2>{{ month_name }} {{ hijri_year }}H</h2>
+      <table class="seo-table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Miqaat</th></tr></thead>
+        <tbody>
+        {% for e in days %}
+          <tr{% if e.gregorian_date == today_iso %} class="is-today"{% endif %}>
+            <td class="seo-date"><b>{{ e.hijri_date.day }} {{ e.hijri_date.month_name_short }}</b>
+              <time datetime="{{ e.gregorian_date }}">{{ e.gregorian_date|nice_date }}</time></td>
+            <td><ul class="seo-miqaats">{% for m in e.miqaats %}
+              <li class="p{{ m.priority_id }}">{% if slugs.get(m.title) %}<a href="{{ url_for('miqaat_page', key=slugs[m.title]) }}">{{ m.title }}</a>{% else %}{{ m.title }}{% endif %}{% if m.phase == 'night' %} <span class="muted">(night)</span>{% endif %}</li>
+            {% endfor %}</ul></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% endfor %}
+
+  <nav class="seo-years" aria-label="Other years">
+    <h2>Other years</h2>
+    {% for y in years %}{% if y == hijri_year %}<b>{{ y }}H</b>{% else %}<a href="{{ url_for('miqaat_page', key=y ~ 'h') }}">{{ y }}H</a>{% endif %}{% endfor %}
+  </nav>
+  <p class="muted small">Dates follow the Misri (Fatimi) tabular calendar. <a href="{{ url_for('about') }}">How the dates are calculated</a>.</p>
+</article>
+{% endblock %}

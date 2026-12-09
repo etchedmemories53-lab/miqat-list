@@ -1,7 +1,26 @@
 {% extends "base.html" %}
 {% from "_macros.html" import day_rows, miqaat_items, city_picker %}
 
-{% block title %}{{ app_name }} — Miqaats {{ hijri_year }}H{% endblock %}
+{% block title %}Dawoodi Bohra Miqaat Calendar {{ hijri_year }}H | Mumineen Miqats{% endblock %}
+{% block canonical %}{{ url_for('index', _external=True) }}{% endblock %}
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@graph": [
+    {"@type": "WebSite", "@id": url_for('index', _external=True) ~ "#website", "name": "Mumineen Miqats",
+     "alternateName": ["MumineenMiqats", "Dawoodi Bohra Miqaat Calendar"],
+     "url": url_for('index', _external=True), "inLanguage": "en",
+     "description": "Dawoodi Bohra Miqaat calendar (Misri calendar) with every miqaat, urus and wiladat for any Hijri year, sunrise and sunset times, and Google, Apple and Outlook calendar sync.",
+     "publisher": {"@id": url_for('index', _external=True) ~ "#org"}},
+    {"@type": "Organization", "@id": url_for('index', _external=True) ~ "#org", "name": "Mumineen Miqats",
+     "url": url_for('index', _external=True), "logo": url_for('static', filename='icon-512.png', _external=True),
+     "email": "etched.memories53@gmail.com",
+     "sponsor": {"@type": "Organization", "name": "Etched Memories", "url": "https://etchedmemories.net"}}
+  ]
+}|tojson }}
+</script>
+{% endblock %}
 
 {% block content %}
   <section class="today-strip" aria-label="Today">
@@ -51,6 +70,7 @@
       <a href="{{ url_for('index', year=hijri_year + 1, priority=p, city_id=cid) }}#list">{{ hijri_year + 1 }}H →</a>
       {% if priority != '1' or hijri_year != today_hijri_year %}<a href="{{ url_for('index', city_id=cid) }}#list">Clear filters</a>{% endif %}
       <a href="{{ url_for('download_csv', year=hijri_year, priority=p, city_id=cid) }}">⇩ Download CSV</a>
+      {% if hijri_year in seo_years %}<a href="{{ url_for('miqaat_page', key=hijri_year ~ 'h') }}">Full {{ hijri_year }}H list</a>{% endif %}
     </div>
     {% if not city %}<p class="muted small f-hint">Pick your city to see sunrise and sunset beside every date.</p>{% endif %}
   </form>

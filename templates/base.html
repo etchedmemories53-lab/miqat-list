@@ -4,7 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
-  <meta name="description" content="Dawoodi Bohra miqaats and urus for any Hijri year, with sunrise and sunset for your city.">
+  <meta name="description" content="{% block description %}Dawoodi Bohra Miqaat calendar (Misri calendar): every miqaat, urus and wiladat for any Hijri year, with sunrise and sunset for your city and free Google, Apple and Outlook calendar sync.{% endblock %}">
+  <link rel="canonical" href="{% block canonical %}{{ request.base_url }}{% endblock %}">
+  <meta property="og:site_name" content="Mumineen Miqats">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ self.title()|trim }}">
+  <meta property="og:description" content="{{ self.description()|trim }}">
+  <meta property="og:url" content="{{ self.canonical()|trim }}">
+  <meta property="og:image" content="{{ url_for('static', filename='icon-512.png', _external=True) }}">
+  <meta name="twitter:card" content="summary">
+  {% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
   <meta name="theme-color" content="#063d33">
   <link rel="manifest" href="{{ url_for('manifest') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
@@ -90,6 +99,14 @@
 
   {% block footer %}
   <footer class="site-footer">
+    {% set fy = footer_hijri_year %}
+    <nav class="footer-links" aria-label="More">
+      <a href="{{ url_for('miqaat_page', key=fy ~ 'h') }}">Miqaats {{ fy }}H</a>
+      <a href="{{ url_for('miqaat_page', key=(fy + 1) ~ 'h') }}">Miqaats {{ fy + 1 }}H</a>
+      <a href="{{ url_for('miqaat_list') }}">All miqaats A–Z</a>
+      <a href="{{ url_for('calendar_sync') }}">Sync to your calendar</a>
+      <a href="{{ url_for('about') }}">How dates are calculated</a>
+    </nav>
     <div class="feedback">
       💬 Feedback or a correction? Email <a href="mailto:etched.memories53@gmail.com?subject={{ 'MumineenMiqats feedback'|urlencode }}">etched.memories53@gmail.com</a>
       · <a href="https://etchedmemories.net" target="_blank" rel="noopener">www.etchedmemories.net</a>

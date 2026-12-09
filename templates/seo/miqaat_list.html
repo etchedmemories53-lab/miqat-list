@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}All Dawoodi Bohra Miqaats - dates by Hijri month | Mumineen Miqats{% endblock %}
+{% block description %}List of all {{ total }} Dawoodi Bohra miqaats, urus and wiladat in the Misri calendar, by Hijri month, each with its dates for this year and the next few years.{% endblock %}
+{% block canonical %}{{ url_for('miqaat_list', _external=True) }}{% endblock %}
+
+{% block content %}
+<article class="seo-page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › Miqaats</nav>
+  <h1>All Dawoodi Bohra Miqaats</h1>
+  <p class="lead">Every miqaat in the Mumineen Miqats calendar ({{ total }}), grouped by Hijri month. Open one to see its dates for {{ this_year - 1 }}H to {{ this_year + 5 }}H.</p>
+
+  <nav class="seo-years" aria-label="Calendar by year">
+    <h2>Calendar by year</h2>
+    {% for y in years %}<a href="{{ url_for('miqaat_page', key=y ~ 'h') }}"{% if y == this_year %} class="is-current"{% endif %}>{{ y }}H</a>{% endfor %}
+  </nav>
+
+  {% for month_name, items in months %}
+    <section class="seo-month">
+      <h2>{{ month_name }}</h2>
+      <ul class="seo-index">
+        {% for g in items %}
+          <li class="p{{ g.priority_id }}"><a href="{{ url_for('miqaat_page', key=g.slug) }}">{{ g.title }}</a>
+            <span class="muted">{{ g.rows|map(attribute='hijri_day')|join(', ') }} {{ month_name.split(' ')[0] }}{% if g.rows[0].phase == 'night' %} (night){% endif %}{% if g.rows|map(attribute='hijri_month')|unique|list|length > 1 %} +{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+</article>
+{% endblock %}

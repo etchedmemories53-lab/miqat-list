@@ -526,3 +526,54 @@ def test_product_photo_upload_is_cleaned_and_stored(client, tmp_path, monkeypatc
     finally:
         for p in sponsors._products(sid):
             sponsors.delete_product(sid, p["id"])
+
+
+def test_discoverability_pages_sitemap_robots_and_api(client):
+    import json as _json
+    import re as _re
+    import xml.etree.ElementTree as ET
+    import seo
+
+    robots = client.get("/robots.txt").get_data(as_text=True)
+    assert "Allow: /" in robots and "Disallow: /admin" in robots and "Sitemap: http" in robots
+    assert "Disallow: /api/\n" not in robots  # the public JSON API may be read
+
+    this_year = seo.current_hijri_year()
+    root = ET.fromstring(client.get("/sitemap.xml").data)
+    locs = [e.text for e in root.iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
+    assert any(l.endswith(f"/miqaats/{this_year}h") for l in locs)
+    assert any(l.endswith("/miqaats/lailat-al-qadr") for l in locs)
+    assert any(l.endswith("/calendar-sync") for l in locs) and len(locs) > 100
+
+    year = client.get(f"/miqaats/{this_year}h")
+    html = year.get_data(as_text=True)
+    assert year.status_code == 200 and f"Dawoodi Bohra Miqaat Calendar {this_year}H" in html
+    assert 'href="/miqaats/lailat-al-qadr"' in html and "Moharram" in html
+    assert f'rel="canonical" href="http://localhost/miqaats/{this_year}h"' in html
+    for block in _re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, _re.S):
+        assert _json.loads(block)["@type"] == "Dataset"
+    assert client.get(f"/miqaats/{this_year}H").status_code == 200
+    assert client.get("/miqaats/1200h").status_code == 404  # outside the indexed range
+    assert client.get("/miqaats/no-such-miqaat").status_code == 404
+
+    page = client.get("/miqaats/lailat-al-qadr").get_data(as_text=True)
+    assert "<h1>Lailat al-Qadr</h1>" in page and "22 Ramadaan" in page and '<span class="pill">Next</span>' in page
+    assert client.get("/miqaats/ayyam-ul-beez").get_data(as_text=True).count("Ayyam ul-Beez") > 1  # multi-day: one page
+
+    assert "All Dawoodi Bohra Miqaats" in client.get("/miqaats").get_data(as_text=True)
+    sync = client.get("/calendar-sync").get_data(as_text=True)
+    assert "calendar.google.com/calendar/render?cid=webcal" in sync and "webcal://" in sync
+    assert "Kabisa" in client.get("/about").get_data(as_text=True)
+    llms = client.get("/llms.txt")
+    assert llms.mimetype == "text/plain" and "# Mumineen Miqats" in llms.get_data(as_text=True)
+
+    home = client.get("/?year=1440").get_data(as_text=True)
+    assert 'rel="canonical" href="http://localhost/"' in home and '"@type": "WebSite"' in home
+    assert '<meta name="description" content="Dawoodi Bohra Miqaat calendar' in home
+    assert f'href="/miqaats/{this_year}h"' in home  # footer links to the year pages
+
+    up = client.get("/api/v1/miqaats/upcoming?count=3").get_json()
+    assert len(up) == 3 and up[0]["days_away"] >= 1
+    cat = client.get("/api/v1/miqaats").get_json()
+    lq = next(c for c in cat if c["title"] == "Lailat al-Qadr")
+    assert lq["hijri_dates"][0]["night"] and lq["page_url"].endswith("/miqaats/lailat-al-qadr")

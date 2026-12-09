@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}How the Dawoodi Bohra Misri calendar dates are calculated | Mumineen Miqats{% endblock %}
+{% block description %}Where Mumineen Miqats gets its miqaat dates: the Misri (Fatimi) tabular Hijri calendar, the source of the miqaat list, how corrections are made, and a free JSON API for developers.{% endblock %}
+{% block canonical %}{{ url_for('about', _external=True) }}{% endblock %}
+
+{% block content %}
+<article class="seo-page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › About the dates</nav>
+  <h1>How the dates are calculated</h1>
+
+  <h2>The Misri calendar</h2>
+  <p>Dawoodi Bohras follow the Misri (Fatimi) calendar: a fixed, calculated Hijri calendar rather than one based on moon sighting.
+    Mumineen Miqats converts between Hijri and Gregorian dates with that calendar's standard arithmetic:</p>
+  <ul>
+    <li>Months alternate between 30 and 29 days, starting with Moharram al-Haraam (30 days).</li>
+    <li>Years repeat in a 30-year cycle with 11 leap (Kabisa) years, in which the last month, Zilhaj, has 30 days instead of 29.
+      Kabisa years are those whose remainder after dividing by 30 is 2, 5, 8, 10, 13, 16, 19, 21, 24, 27 or 29.</li>
+    <li>So a miqaat always falls on the same Hijri date each year, and its Gregorian date moves about 11 days earlier every year.</li>
+    <li>A miqaat on 30 Zilhaj falls on 29 Zilhaj in years that are not Kabisa.</li>
+  </ul>
+  <p>The conversion is a port of the open-source
+    <a href="https://github.com/mygulamali/mumineen_calendar_js" target="_blank" rel="noopener">mumineen_calendar_js</a> (MIT licence).</p>
+
+  <h2>The list of miqaats</h2>
+  <p>The miqaats and their Hijri dates started from the same open-source project's list and are maintained here.
+    Night miqaats (such as Lailat al-Qadr) are shown on the day whose evening they are observed.
+    Each miqaat has a priority (1 is the main miqaats) so you can show only the main ones or everything.</p>
+
+  <h2>Corrections</h2>
+  <p>Spotted a missing or wrong miqaat? Email <a href="mailto:etched.memories53@gmail.com?subject={{ 'MumineenMiqats correction'|urlencode }}">etched.memories53@gmail.com</a>.
+    Corrections are applied to the website, the <a href="{{ url_for('ask_page') }}">Ask</a> assistant and every
+    <a href="{{ url_for('calendar_sync') }}">calendar subscription</a> at the same time.</p>
+
+  <h2>Sunrise and sunset</h2>
+  <p>Sunrise and sunset for your city are calculated offline with the
+    <a href="https://github.com/sffjunkie/astral" target="_blank" rel="noopener">astral</a> library from the city's coordinates and time zone.</p>
+
+  <h2 id="api">Free data API</h2>
+  <p>The same data is available as JSON, free and without a key, for apps and AI assistants:</p>
+  <ul class="seo-api">
+    <li><code>GET {{ url_for('api_year', hijri_year=this_year, _external=True) }}</code> - every miqaat in a Hijri year (add <code>?priority=1</code> for main miqaats only)</li>
+    <li><code>GET {{ url_for('api_upcoming', _external=True) }}</code> - the next miqaats from today</li>
+    <li><code>GET {{ url_for('api_day', iso_date='2027-12-25', _external=True) }}</code> - Hijri date and miqaats on a Gregorian date</li>
+    <li><code>GET {{ url_for('api_search', q='lailat al-qadr', _external=True) }}</code> - find a miqaat by name</li>
+    <li><code>GET {{ url_for('api_miqaat_catalog', _external=True) }}</code> - every miqaat with its Hijri date and page link</li>
+    <li><code>GET {{ url_for('api_today', _external=True) }}</code> - today's Hijri date and miqaats</li>
+    <li><code>GET {{ url_for('calendar_feed', miqaats='all', _external=True) }}</code> - iCalendar (.ics) feed</li>
+  </ul>
+  <p class="muted small">Add <code>?city_id=…</code> (from <code>/api/v1/cities?q=london</code>) to any JSON call for sunrise and sunset times.</p>
+</article>
+{% endblock %}

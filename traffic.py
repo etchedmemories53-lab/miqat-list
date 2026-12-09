@@ -43,7 +43,8 @@ BOT_RE = re.compile(
 
 # endpoint -> page key (sponsor pages get their id appended)
 PAGE_ENDPOINTS = {"index": "home", "calendar_view": "calendar", "ask_page": "ask",
-                  "sponsor_page": "sponsor", "download_csv": "csv"}
+                  "sponsor_page": "sponsor", "download_csv": "csv", "miqaat_page": "miqaat pages",
+                  "miqaat_list": "miqaat pages", "calendar_sync": "calendar sync", "about": "about"}
 
 
 def _today() -> str:

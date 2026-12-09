@@ -1,0 +1,22 @@
+# Mumineen Miqats
+
+> Free Dawoodi Bohra Miqaat calendar (Misri / Fatimi Hijri calendar). Every miqaat, urus and wiladat with its Hijri and Gregorian dates for any Hijri year, sunrise and sunset times for any city, and a calendar subscription for Google Calendar, Apple Calendar and Outlook. Current Hijri year: {{ this_year }}H.
+
+Dates are calculated with the Misri tabular calendar (30-year cycle, 11 Kabisa years), so a miqaat falls on the same Hijri date every year. Night miqaats are observed on the evening of the listed day.
+
+## Pages
+- [Miqaat calendar {{ this_year }}H]({{ url_for('miqaat_page', key=this_year ~ 'h', _external=True) }}): every miqaat this Hijri year, month by month
+- [Miqaat calendar {{ this_year + 1 }}H]({{ url_for('miqaat_page', key=(this_year + 1) ~ 'h', _external=True) }}): next Hijri year
+- [All miqaats A-Z]({{ url_for('miqaat_list', _external=True) }}): one page per miqaat with its dates for several years
+- [Sync to your calendar]({{ url_for('calendar_sync', _external=True) }}): subscribe in Google Calendar, iPhone/Mac or Outlook
+- [Ask about Miqat]({{ url_for('ask_page', _external=True) }}): ask questions in plain language
+- [How the dates are calculated]({{ url_for('about', _external=True) }}): calendar method, data source, corrections
+
+## Data (JSON, free, no key)
+- [Year]({{ url_for('api_year', hijri_year=this_year, _external=True) }}): all miqaats in a Hijri year; `?priority=1` for main miqaats only
+- [Upcoming]({{ url_for('api_upcoming', _external=True) }}): next miqaats from today; `?count=`, `?priority=`
+- [Date]({{ url_for('api_day', iso_date='2027-12-25', _external=True) }}): Hijri date and miqaats on a Gregorian date (YYYY-MM-DD)
+- [Search]({{ url_for('api_search', q='lailat al-qadr', _external=True) }}): find a miqaat by name
+- [Catalog]({{ url_for('api_miqaat_catalog', _external=True) }}): every miqaat with its Hijri date and page link
+- [Today]({{ url_for('api_today', _external=True) }}): today's Hijri date and miqaats
+- [iCalendar feed]({{ url_for('calendar_feed', miqaats='all', _external=True) }}): .ics subscription (`miqaats=main` or `all`)

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Add Dawoodi Bohra Miqaats to Google Calendar, iPhone or Outlook | Mumineen Miqats{% endblock %}
+{% block description %}Free Bohra miqaat calendar subscription: add every Dawoodi Bohra miqaat to Google Calendar, Apple (iPhone/iPad/Mac) Calendar or Outlook in one tap. It updates itself every year, with optional sunset times for night miqaats.{% endblock %}
+{% block canonical %}{{ url_for('calendar_sync', _external=True) }}{% endblock %}
+
+{% block content %}
+<article class="seo-page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › Calendar sync</nav>
+  <h1>Sync Dawoodi Bohra Miqaats to your calendar</h1>
+  <p class="lead">Subscribe once and every miqaat appears in your phone's calendar, this Hijri year and next.
+    The calendar keeps itself up to date: when a date is added or corrected here, your calendar picks it up automatically. It's free.</p>
+
+  <h2>Main miqaats (Priority 1)</h2>
+  <p class="seo-actions">
+    <a class="btn" href="{{ main.google }}" target="_blank" rel="noopener" data-track="sub_google">Google Calendar</a>
+    <a class="btn" href="{{ main.apple }}" data-track="sub_apple">iPhone / Mac</a>
+    <a class="btn" href="{{ main.outlook }}" target="_blank" rel="noopener" data-track="sub_outlook">Outlook</a>
+  </p>
+  <h2>All miqaats</h2>
+  <p class="seo-actions">
+    <a class="btn ghost" href="{{ all_.google }}" target="_blank" rel="noopener" data-track="sub_google">Google Calendar</a>
+    <a class="btn ghost" href="{{ all_.apple }}" data-track="sub_apple">iPhone / Mac</a>
+    <a class="btn ghost" href="{{ all_.outlook }}" target="_blank" rel="noopener" data-track="sub_outlook">Outlook</a>
+  </p>
+
+  <h2>Night miqaats at sunset in your city</h2>
+  <p>On the <a href="{{ url_for('index') }}">home page</a>, pick your city and tap <b>Add to my calendar</b>, then tick
+    <i>Night miqaats at sunset</i>. Night miqaats (like Lailat al-Qadr) will then start at your local sunset time.</p>
+
+  <h2>Step by step</h2>
+  <h3>Google Calendar (Android or computer)</h3>
+  <ol>
+    <li>Tap <b>Google Calendar</b> above and sign in if asked.</li>
+    <li>Choose <b>Add</b>. The miqaats appear as a new calendar called "MumineenMiqats".</li>
+    <li>On Android, if it doesn't show: open Google Calendar › Settings › MumineenMiqats › turn on <b>Sync</b>.</li>
+  </ol>
+  <h3>iPhone, iPad or Mac</h3>
+  <ol>
+    <li>Tap <b>iPhone / Mac</b> above.</li>
+    <li>Tap <b>Subscribe</b>, then <b>Add</b>.</li>
+  </ol>
+  <h3>Outlook</h3>
+  <ol>
+    <li>Tap <b>Outlook</b> above and sign in.</li>
+    <li>Choose <b>Import</b> / <b>Subscribe</b>.</li>
+  </ol>
+  <h3>Any other calendar app</h3>
+  <p>Subscribe by URL (sometimes called "add calendar from internet") with this link:</p>
+  <p><code class="seo-code">{{ main.https }}</code></p>
+  <p class="muted small">Use <code>?miqaats=all</code> instead of <code>main</code> for every miqaat.</p>
+</article>
+{% endblock %}

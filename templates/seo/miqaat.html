@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}{{ g.title }} {{ this_year }}H date{% if upcoming %} ({{ upcoming.date.strftime('%B %-d, %Y') }}){% endif %} | Mumineen Miqats{% endblock %}
+{% block description %}When is {{ g.title }}? It falls on {{ days|join(', ') }} in the Dawoodi Bohra (Misri) calendar{% if upcoming %} - next on {{ upcoming.date.strftime('%A, %B %-d, %Y') }}{% endif %}. Dates for {{ this_year - 1 }}H to {{ this_year + 5 }}H.{% endblock %}
+{% block canonical %}{{ url_for('miqaat_page', key=g.slug, _external=True) }}{% endblock %}
+{% block head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "Mumineen Miqats", "item": url_for('index', _external=True)},
+    {"@type": "ListItem", "position": 2, "name": "Miqaats", "item": url_for('miqaat_list', _external=True)},
+    {"@type": "ListItem", "position": 3, "name": g.title, "item": url_for('miqaat_page', key=g.slug, _external=True)}
+  ]
+}|tojson }}
+</script>
+{% endblock %}
+
+{% block content %}
+<article class="seo-page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › <a href="{{ url_for('miqaat_list') }}">Miqaats</a> › {{ g.title }}</nav>
+  <h1>{{ g.title }}</h1>
+  <p class="lead">
+    {{ g.title }} is observed on <b>{{ days|join(', ') }}</b> in the Dawoodi Bohra (Misri) Hijri calendar.
+    {% if upcoming %}
+      Next: <b><time datetime="{{ upcoming.date.isoformat() }}">{{ upcoming.date.strftime('%A, %B %-d, %Y') }}</time></b>
+      ({{ upcoming.hijri }}){% if upcoming.night %}, on the evening of that day{% endif %}
+      - {% if upcoming.days_away == 0 %}today{% elif upcoming.days_away == 1 %}tomorrow{% else %}in {{ upcoming.days_away }} days{% endif %}.
+    {% endif %}
+  </p>
+  {% if g.description and g.description != g.title %}<p>{{ g.description }}</p>{% endif %}
+  <p class="muted small">Priority: {{ priority_name }}</p>
+
+  <h2>{{ g.title }} dates, {{ this_year - 1 }}H – {{ this_year + 5 }}H</h2>
+  <table class="seo-table">
+    <thead><tr><th scope="col">Hijri date</th><th scope="col">Gregorian date</th></tr></thead>
+    <tbody>
+    {% for o in occurrences %}
+      <tr{% if o is sameas upcoming %} class="is-next"{% elif o.past %} class="is-past"{% endif %}>
+        <td><a href="{{ url_for('miqaat_page', key=o.hijri_year ~ 'h') }}">{{ o.hijri }}</a></td>
+        <td><time datetime="{{ o.date.isoformat() }}">{{ o.date.strftime('%a, %B %-d, %Y') }}</time>{% if o.night %} <span class="muted">(evening)</span>{% endif %}{% if o is sameas upcoming %} <span class="pill">Next</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <p class="seo-actions">
+    <a class="btn" href="{{ url_for('calendar_sync') }}">Add all miqaats to my calendar</a>
+    <a class="btn ghost" href="{{ url_for('ask_page') }}">Ask a question</a>
+  </p>
+  <p class="muted small">Dates follow the Misri (Fatimi) tabular calendar. <a href="{{ url_for('about') }}">How the dates are calculated</a>.</p>
+</article>
+{% endblock %}

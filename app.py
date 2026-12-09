@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import date, datetime, timedelta
 
-from flask import Flask, abort, jsonify, make_response, render_template, request, send_from_directory, url_for
+from flask import Flask, Response, abort, jsonify, make_response, render_template, request, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import admin_views
@@ -24,6 +24,7 @@ import auth
 import cities
 import miqaats
 import ratelimit
+import seo
 import sponsors
 import sun
 import traffic
@@ -59,6 +60,13 @@ def wa_link(number: str | None, sponsor_name: str = "") -> str:
     return f"https://wa.me/{digits}" + (f"?text={quote(text)}" if text else "")
 
 
+@app.template_filter("nice_date")
+def nice_date(iso: str) -> str:
+    """'2026-06-15' -> 'Mon, Jun 15, 2026'."""
+    d = date.fromisoformat(iso)
+    return f"{d.strftime('%a, %b')} {d.day}, {d.year}"
+
+
 @app.template_filter("mailto_link")
 def mailto_link(email: str | None, sponsor_name: str = "") -> str:
     if not email:
@@ -74,6 +82,9 @@ def inject_globals():
         "current_user": auth.current_user(),
         "sponsors_list": [sponsors.public_view(s) for s in sponsors.all_sponsors()],
         "chat_enabled": ai.enabled(),
+        "footer_hijri_year": seo.current_hijri_year(),
+        # Google Search Console "HTML tag" verification code (just the content="..." value)
+        "google_site_verification": os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
     }
 
 
@@ -205,6 +216,7 @@ def index():
         today_iso=today_iso,
         is_current_year=hijri_year == today_h.year,
         today_hijri_year=today_h.year,
+        seo_years=seo.year_range(),
     ))
     return _remember_city(resp)
 
@@ -373,7 +385,100 @@ def healthz():
 
 @app.get("/robots.txt")
 def robots():
-    return send_from_directory(app.static_folder, "robots.txt")
+    # Search engines and AI assistants (OAI-SearchBot, GPTBot, ClaudeBot, PerplexityBot,
+    # Google-Extended...) are all welcome: the calendar is public and meant to be found.
+    body = "\n".join([
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /admin",
+        "Disallow: /login",
+        "Disallow: /auth",
+        "Disallow: /api/v1/t",
+        "Disallow: /api/v1/ask",
+        "Disallow: /api/v1/sponsors/",
+        "Disallow: /download.csv",
+        "",
+        f"Sitemap: {url_for('sitemap', _external=True)}",
+        "",
+    ])
+    return Response(body, mimetype="text/plain", headers={"Cache-Control": "public, max-age=3600"})
+
+
+# ---------------------------------------------------------------- indexable pages (SEO / AI assistants)
+
+@app.get("/miqaats")
+def miqaat_list():
+    groups = seo.groups()
+    by_month: dict[int, list[dict]] = {}
+    for g in groups.values():
+        by_month.setdefault(g["rows"][0]["hijri_month"], []).append(g)
+    return render_template("seo/miqaat_list.html", months=[(MONTH_NAMES[m], by_month[m]) for m in sorted(by_month)],
+                           total=len(groups), years=list(seo.year_range()), this_year=seo.current_hijri_year(),
+                           hijri_day_label=seo.hijri_day_label)
+
+
+@app.get("/miqaats/<key>")
+def miqaat_page(key: str):
+    key = key.lower()
+    m = seo.YEAR_RE.match(key)
+    if m:
+        return _year_page(int(m.group(1)))
+    group = seo.groups().get(key)
+    if not group:
+        abort(404)
+    today = date.today()
+    occ = seo.occurrences(group, today)
+    upcoming = next((o for o in occ if not o["past"]), None)
+    return render_template("seo/miqaat.html", g=group, occurrences=occ, upcoming=upcoming,
+                           priority_name=miqaats.priority_names().get(group["priority_id"], group["priority_id"]),
+                           days=[seo.hijri_day_label(r) + (" (night)" if r["phase"] == "night" else "") for r in group["rows"]],
+                           this_year=seo.current_hijri_year(today))
+
+
+def _year_page(hijri_year: int):
+    if hijri_year not in seo.year_range():
+        abort(404)
+    entries = _year_payload(hijri_year, None, None)
+    slugs = {g["title"]: g["slug"] for g in seo.groups().values()}
+    first, last = seo.year_span(hijri_year)
+    return render_template("seo/year.html", hijri_year=hijri_year, months=seo.year_months(entries), slugs=slugs,
+                           first=first, last=last, count=sum(len(e["miqaats"]) for e in entries),
+                           years=list(seo.year_range()), today_iso=date.today().isoformat())
+
+
+@app.get("/calendar-sync")
+def calendar_sync():
+    return render_template("seo/calendar_sync.html", main=subscribe_links("main"), all_=subscribe_links("all"))
+
+
+@app.get("/about")
+def about():
+    return render_template("seo/about.html", this_year=seo.current_hijri_year())
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    today = date.today().isoformat()
+    urls = [(url_for("index", _external=True), "daily", "1.0"),
+            (url_for("calendar_view", _external=True), "daily", "0.8"),
+            (url_for("ask_page", _external=True), "monthly", "0.7"),
+            (url_for("miqaat_list", _external=True), "weekly", "0.9"),
+            (url_for("calendar_sync", _external=True), "monthly", "0.8"),
+            (url_for("about", _external=True), "monthly", "0.5")]
+    this_year = seo.current_hijri_year()
+    urls += [(url_for("miqaat_page", key=f"{y}h", _external=True), "weekly", "0.9" if y in (this_year, this_year + 1) else "0.6")
+             for y in seo.year_range()]
+    urls += [(url_for("miqaat_page", key=slug, _external=True), "monthly", "0.7") for slug in seo.groups()]
+    urls += [(url_for("sponsor_page", sponsor_id=s["id"], _external=True), "monthly", "0.4") for s in sponsors.all_sponsors()]
+    body = render_template("seo/sitemap.xml", urls=urls, today=today)
+    return Response(body, mimetype="application/xml", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/llms.txt")
+def llms_txt():
+    """A plain-text guide for AI assistants (llmstxt.org): what the site is and where the data lives."""
+    body = render_template("seo/llms.txt", this_year=seo.current_hijri_year())
+    return Response(body, mimetype="text/plain", headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.errorhandler(404)
@@ -411,6 +516,27 @@ def api_year(hijri_year: int):
     if not 1 <= hijri_year <= 2000:
         return jsonify({"error": "hijri year out of range"}), 400
     return jsonify(_year_payload(hijri_year, _parse_priority(request.args.get("priority")), _api_city()))
+
+
+@app.get("/api/v1/miqaats/upcoming")
+def api_upcoming():
+    """The next days with miqaats from today (?count=1..50, ?priority=1|2|3; all priorities by default)."""
+    count = max(1, min(50, request.args.get("count", default=10, type=int)))
+    return jsonify(_next_miqaats(date.today(), _parse_priority(request.args.get("priority")), count))
+
+
+@app.get("/api/v1/miqaats")
+def api_miqaat_catalog():
+    """Every miqaat (one entry per name) with its Hijri date(s) and its page on this site."""
+    return jsonify([{
+        "title": g["title"],
+        "priority_id": g["priority_id"],
+        "priority_name": miqaats.priority_names().get(g["priority_id"], g["priority_id"]),
+        "description": g["description"] or None,
+        "hijri_dates": [{"day": r["hijri_day"], "month_number": r["hijri_month"] + 1, "month_name": MONTH_NAMES[r["hijri_month"]],
+                         "night": r["phase"] == "night"} for r in g["rows"]],
+        "page_url": url_for("miqaat_page", key=g["slug"], _external=True),
+    } for g in seo.groups().values()])
 
 
 @app.get("/api/v1/months/<int:year>/<int:month>")
