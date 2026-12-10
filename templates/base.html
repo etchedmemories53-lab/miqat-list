@@ -52,7 +52,7 @@
         <a href="{{ url_for('index') }}" class="nav-link {{ 'active' if ep == 'index' }}">Home</a>
         <a href="{{ url_for('calendar_view') }}" class="nav-link {{ 'active' if ep == 'calendar_view' }}">Calendar</a>
         <a href="{{ url_for('ask_page') }}" class="nav-link {{ 'active' if ep == 'ask_page' }}">Ask about Miqat</a>
-        <a href="{{ url_for('my_home') }}" class="nav-link {{ 'active' if ep.startswith('my_') }}">My Miqats</a>
+        <a href="{{ url_for('my_home') }}" class="nav-link {{ 'active' if ep.startswith('my_') }}">My Planner</a>
       </nav>
       <div class="nav-tools">
         {% if not ep.startswith('admin.') %}

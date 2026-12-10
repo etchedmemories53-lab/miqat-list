@@ -80,7 +80,7 @@ def api_misri_months():
     return resp
 
 
-# ---------------------------------------------------------------- Ask My Miqats
+# ---------------------------------------------------------------- Ask My Planner
 
 def _ai_guard(kind: str):
     if not ai.enabled():

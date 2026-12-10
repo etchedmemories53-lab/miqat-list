@@ -250,7 +250,7 @@ def test_reminders_page_toggle_time_and_qualifying_months(browser):
     c.close()
 
 
-# ---------------------------------------------------------------- Ask My Miqats
+# ---------------------------------------------------------------- Ask My Planner
 
 def test_assistant_tools_are_whitelisted(browser):
     c, pg = open_page(browser, "/my/ask")

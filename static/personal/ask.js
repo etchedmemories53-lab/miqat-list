@@ -1,4 +1,4 @@
-/* Ask My Miqats - the chat page. The thinking is in assistant.js (MMAssistant).
+/* Ask My Planner - the chat page. The thinking is in assistant.js (MMAssistant).
  * AI is OFF until the person turns it on in Settings; with it off everything is worked
  * out on this device and nothing about the question or the data is sent anywhere. */
 (function () {

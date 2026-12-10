@@ -1,4 +1,4 @@
-/* Ask My Miqats - the engine (MMAssistant). The page (ask.js) only draws the chat.
+/* Ask My Planner - the engine (MMAssistant). The page (ask.js) only draws the chat.
  *
  * Flow for one question:
  *   1. PLAN which look-ups to run: on the device (localPlan, keyword rules) or - only if

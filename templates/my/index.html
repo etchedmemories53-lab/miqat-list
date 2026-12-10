@@ -1,11 +1,11 @@
 {% extends "my/_layout.html" %}
 
-{% block title %}My Miqats — {{ app_name }}{% endblock %}
+{% block title %}My Planner — {{ app_name }}{% endblock %}
 {% block description %}Your personal calendar, notes and Amal reminders - saved only on this device.{% endblock %}
 
 {% block my_content %}
 <article class="seo-page my-page" data-my data-sw="{{ url_for('my_sw') }}">
-  <h1>My Miqats</h1>
+  <h1>My Planner</h1>
   <p class="lead">Your own calendar, notes and Amal reminders, next to the miqaat calendar. Everything is saved <b>only on this device</b>,
     in this browser - no account needed. Sync between your devices is optional and encrypted.</p>
 
@@ -13,7 +13,7 @@
     <a class="card my-tile" href="{{ url_for('my_calendar') }}"><span aria-hidden="true">📅</span><b>My Calendar</b><span class="muted small">Birthdays, anniversaries, waras and family events - Gregorian or Misri dates</span></a>
     <a class="card my-tile" href="{{ url_for('my_notes') }}"><span aria-hidden="true">📝</span><b>My Notes</b><span class="muted small">Reflections, waaz notes, duas and memories - linked to miqaats and your dates</span></a>
     <a class="card my-tile" href="{{ url_for('my_reminders') }}"><span aria-hidden="true">🔔</span><b>Amal Reminders</b><span class="muted small">Friday nail cutting, five-Tuesday Sadaqa and your own reminders</span></a>
-    <a class="card my-tile" href="{{ url_for('my_ask') }}"><span aria-hidden="true">💬</span><b>Ask My Miqats</b><span class="muted small">“When is my next anniversary?” “What did I write about Ashara?”</span></a>
+    <a class="card my-tile" href="{{ url_for('my_ask') }}"><span aria-hidden="true">💬</span><b>Ask My Planner</b><span class="muted small">“When is my next anniversary?” “What did I write about Ashara?”</span></a>
     <a class="card my-tile" href="{{ url_for('my_settings') }}"><span aria-hidden="true">⚙️</span><b>Settings &amp; Sync</b><span class="muted small">Sync across devices, notifications, AI</span></a>
   </div>
 

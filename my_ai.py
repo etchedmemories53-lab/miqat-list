@@ -1,4 +1,4 @@
-"""'Ask My Miqats' - the personal assistant, as two small, stateless steps.
+"""'Ask My Planner' - the personal assistant, as two small, stateless steps.
 
 Personal data lives only on the person's device, so the assistant is split so
 that the server never sees the database and never keeps anything:
@@ -28,8 +28,8 @@ from typing import Optional
 import ai
 from hijri import MONTH_NAMES, HijriDate
 
-FEATURE_PLAN = "Ask My Miqats · plan"
-FEATURE_ANSWER = "Ask My Miqats · answer"
+FEATURE_PLAN = "Ask My Planner · plan"
+FEATURE_ANSWER = "Ask My Planner · answer"
 
 MAX_QUESTION = 600
 MAX_HISTORY = 4
@@ -83,7 +83,7 @@ def _today_line(today: date) -> str:
 
 def _plan_system(today: date) -> str:
     months = ", ".join(f"{i + 1}={n}" for i, n in enumerate(MONTH_NAMES))
-    return f"""You plan look-ups for "Ask My Miqats", a personal assistant in the Mumineen Miqats app (Dawoodi Bohra miqaat calendar).
+    return f"""You plan look-ups for "Ask My Planner", a personal assistant in the Mumineen Miqats app (Dawoodi Bohra miqaat calendar).
 The person's own events, notes and Amal reminders are stored on THEIR device. You never see them. You only decide which look-ups the device should run, or which change to propose.
 {_today_line(today)} Hijri (Misri) months: {months}.
 
@@ -201,7 +201,7 @@ def plan(question, history=None, today: Optional[date] = None, generate=None) ->
 
 
 def _answer_system(today: date) -> str:
-    return f"""You are "Ask My Miqats", a warm, concise personal assistant in the Mumineen Miqats app.
+    return f"""You are "Ask My Planner", a warm, concise personal assistant in the Mumineen Miqats app.
 {_today_line(today)}
 Answer the person's question using ONLY the RESULTS below - they come from the person's own device (their events, notes, reminders) and from the official miqaat calendar.
 - Never invent events, dates, notes or reminders. If the results don't answer it, say so and suggest what they could add.

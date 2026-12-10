@@ -320,7 +320,7 @@ def test_notify_worker_needs_the_task_token(client, vapid):
     assert r.status_code == 200 and "pairings_purged" in r.get_json()
 
 
-# ---------------------------------------------------------------- Ask My Miqats
+# ---------------------------------------------------------------- Ask My Planner
 
 def test_assistant_endpoints_say_ai_off_without_a_key(client):
     r = client.post("/api/v1/my/plan", json={"question": "When is my anniversary?"})
@@ -369,6 +369,6 @@ def test_personal_pages_render_with_nav(client):
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and r.headers["X-Robots-Tag"] == "noindex, nofollow", path
         assert "personal/common.js" in html and 'class="my-tabs"' in html, path
-    assert 'href="/my/"' in client.get("/").get_data(as_text=True)  # "My Miqats" in the main menu
+    assert 'href="/my/"' in client.get("/").get_data(as_text=True)  # "My Planner" in the main menu
     robots = client.get("/robots.txt").get_data(as_text=True)
     assert "Disallow: /api/v1/sync/" in robots and "Disallow: /tasks/" in robots

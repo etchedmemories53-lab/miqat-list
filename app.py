@@ -499,7 +499,7 @@ MY_PAGES = {  # endpoint -> (path, template, nav label)
     "my_calendar": ("/my/calendar", "my/calendar.html", "My Calendar"),
     "my_notes": ("/my/notes", "my/notes.html", "My Notes"),
     "my_reminders": ("/my/reminders", "my/reminders.html", "Amal Reminders"),
-    "my_ask": ("/my/ask", "my/ask.html", "Ask My Miqats"),
+    "my_ask": ("/my/ask", "my/ask.html", "Ask My Planner"),
     "my_settings": ("/my/settings", "my/settings.html", "Settings & Sync"),
 }
 

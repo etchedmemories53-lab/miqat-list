@@ -1,6 +1,6 @@
 # Personal data (on-device)
 
-Personal features (My Calendar, My Notes, Amal Reminders, Ask My Miqats) keep their data
+Personal features (My Calendar, My Notes, Amal Reminders, Ask My Planner) keep their data
 **only in the visitor's browser**, in IndexedDB. No login, no server storage of readable data.
 
 **Rule: no API exposes personal data.** The only server routes that take personal records are
@@ -124,7 +124,7 @@ script, so they all work offline after one visit.
 | `static/personal/cal.js` (`MMCal`) | Dates, time zones (Intl), Misri table (`/api/v1/misri/months`, cached on the device), Gregorian + Misri recurrence |
 | `static/personal/reminders.js` (`MMReminders`) | Reminder rules, five-Tuesday Sadaqa, event reminders, due/dedupe, push wake times |
 | `static/personal/sync.js` (`MMSync`) | Encryption, sync, devices, QR pairing |
-| `static/personal/assistant.js` (`MMAssistant`) | Ask My Miqats planner, whitelisted tools, action proposals |
+| `static/personal/assistant.js` (`MMAssistant`) | Ask My Planner planner, whitelisted tools, action proposals |
 | `static/personal/common.js` (`MMMy`, `MMPush`) | Shared page helpers, reminder checks every 60 s, background sync, push |
 | `calendar.js`, `notes.js`, `reminders-ui.js`, `ask.js`, `settings.js` | One per page |
 | `static/plugins.js` (`MMPlugins`) | Sponsored suggestion cards (public Ask chat and My Ask) |
@@ -153,7 +153,7 @@ Duplicates: every notification has a key; `claimNotification` records it in
 `notification_log` atomically, so pages, tabs and the service worker never show one twice.
 Missed reminders are caught up for 6 hours.
 
-## Ask My Miqats
+## Ask My Planner
 
 - AI is **off by default** (pref `ai_personal`). Off: a keyword planner on the device; answers are
   built on the device; nothing is sent.

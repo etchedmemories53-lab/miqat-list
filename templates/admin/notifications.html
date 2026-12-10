@@ -8,7 +8,7 @@
     <p class="flash error">Push notifications aren't configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and TASK_TOKEN for the
       reminder worker) - see docs/personal-data.md. Until then, personal reminders still show while a My page is open.</p>
   {% else %}
-    <p class="muted small">Devices that turned on notifications in <i>My Miqats → Settings</i>. Personal reminders are worked out on each
+    <p class="muted small">Devices that turned on notifications in <i>My Planner → Settings</i>. Personal reminders are worked out on each
       device - the server only knows when to wake it, never what the reminder is.</p>
     <div class="grid-2">
       <div class="card"><b>{{ counts.total if counts.total is not none else '?' }}</b><br><span class="muted small">devices with notifications on</span></div>

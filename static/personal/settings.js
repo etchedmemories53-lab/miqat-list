@@ -1,5 +1,5 @@
 /* Settings & Sync: encrypted sync on/off, connected devices, QR pairing (both sides),
- * notifications, and the Ask My Miqats AI switch. */
+ * notifications, and the Ask My Planner AI switch. */
 (function () {
   "use strict";
 
@@ -209,10 +209,10 @@
   var aiToggle = M.$("[data-ai-toggle]");
   if (aiToggle) {
     aiToggle.addEventListener("change", function () {
-      if (aiToggle.checked && !confirm("Turn on AI for Ask My Miqats?\n\nWhen you ask a question, the question and the few items that match it are sent to Google Gemini to write the answer. Nothing is stored by Mumineen Miqats.")) {
+      if (aiToggle.checked && !confirm("Turn on AI for Ask My Planner?\n\nWhen you ask a question, the question and the few items that match it are sent to Google Gemini to write the answer. Nothing is stored by Mumineen Miqats.")) {
         aiToggle.checked = false; return;
       }
-      store.setPref("ai_personal", aiToggle.checked).then(function () { M.flash(aiToggle.checked ? "AI is on for Ask My Miqats." : "AI is off - everything stays on this device."); M.changed(); }).catch(M.fail);
+      store.setPref("ai_personal", aiToggle.checked).then(function () { M.flash(aiToggle.checked ? "AI is on for Ask My Planner." : "AI is off - everything stays on this device."); M.changed(); }).catch(M.fail);
     });
   }
 

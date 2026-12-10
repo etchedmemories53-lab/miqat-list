@@ -10,7 +10,7 @@
     personal_events: "My calendar events",
     personal_notes: "My notes",
     reminders: "Amal reminders",
-    chat_sessions: "Ask My Miqats chats",
+    chat_sessions: "Ask My Planner chats",
     chat_messages: "Chat messages",
     user_preferences: "Settings",
   };
