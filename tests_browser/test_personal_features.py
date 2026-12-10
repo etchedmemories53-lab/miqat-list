@@ -414,3 +414,29 @@ def test_personal_pages_work_offline(browser):
     pg.wait_for_selector(".msg.assistant >> text=Friday nail cutting")
     c.set_offline(False)
     c.close()
+
+
+def test_sync_key_and_pass_are_never_stored_as_text(browser):
+    c, pg = open_page(browser, "/my/settings")
+    got = js(pg, """
+      await Y.enable('Desk');
+      const rec = await S.getLocal('sync_meta', 'state'), dk = await S.getLocal('sync_meta', 'device_key');
+      const st = await Y.status();
+      return {fields: Object.keys(rec).sort(), sealed: !!(rec.sealed && rec.sealed.ct), dkType: dk.key.constructor.name,
+              dkExtractable: dk.key.extractable, enabled: st.enabled};""")
+    assert "key" not in got["fields"] and "token" not in got["fields"] and got["sealed"]
+    assert got["dkType"] == "CryptoKey" and got["dkExtractable"] is False and got["enabled"] is True
+    # the browser refuses to hand out the device key's bytes
+    assert js(pg, "const dk = await S.getLocal('sync_meta', 'device_key'); try { await crypto.subtle.exportKey('raw', dk.key); return 'exported'; } catch (e) { return e.name; }") == "InvalidAccessError"
+    # sync still works with the sealed state, and an older plain-text state is sealed on first read
+    assert js(pg, "return (await Y.syncNow()).enabled !== false;")
+    js(pg, """const rec = await S.getLocal('sync_meta', 'state'); delete rec.sealed;
+              await S.putLocal('sync_meta', Object.assign(rec, {key: Y._newKey(), token: 'old-token'}));""")
+    fields = js(pg, "const s = await Y._state(); return [s.token, Object.keys(await S.getLocal('sync_meta', 'state')).sort()];")
+    assert fields[0] == 'old-token'  # still usable after sealing
+    fields = fields[1]
+    assert "key" not in fields and "token" not in fields and "sealed" in fields
+    # turning sync off forgets both the sealed state and the device key
+    js(pg, "await Y.disable();")
+    assert js(pg, "return [await S.getLocal('sync_meta', 'state'), await S.getLocal('sync_meta', 'device_key')];") == [None, None]
+    c.close()
