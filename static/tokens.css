@@ -47,6 +47,11 @@
   }
 }
 
+/* The theme switch must reach the browser too, or native controls (inputs, checkboxes, the
+   time picker) follow the OS and come out dark on a light page. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 :root[data-theme="dark"] {
   --bg: #08130f; --surface: #0f1f1a; --surface-alt: #162b24; --fg: #eee8d6; --muted: #9fb1a9; --border: #21392f; --accent: #dcae3f; --accent-fg: #08130f; --accent-soft: #2b2814; --gold: #dcae3f; --gold-soft: #2b2814; --p1: #dcae3f; --p2: #3fb39b; --p3: #9a978f; --today: #17271f; --danger: #f2766b; --success: #7cc79a;
 }

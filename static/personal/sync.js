@@ -90,7 +90,12 @@
         if (!r.ok) throw SyncFailure(data.error || ("Sync failed (" + r.status + ")"), data.code || "http", r.status);
         return data;
       });
-    }, function () { throw SyncFailure("You're offline - changes will sync when you're back online.", "offline", 0); });
+    }, function () {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw SyncFailure("You're offline - changes will sync when you're back online.", "offline", 0);
+      }
+      throw SyncFailure("Can't reach Mumineen Miqats right now - please try again in a moment.", "unreachable", 0);
+    });
   }
 
   function onRevoked(e) {
@@ -241,7 +246,7 @@
     return getState().then(function (state) {
       if (!state) return turnOffLocally();
       var req = everywhere ? call("DELETE", "/profiles/me", null, state) : call("DELETE", "/devices/" + state.device_id, null, state);
-      return req.catch(function (e) { if (e.code !== "offline" && e.status !== 401) throw e; }).then(function () { return turnOffLocally(); });
+      return req.catch(function (e) { if (e.code !== "offline" && e.code !== "unreachable" && e.status !== 401) throw e; }).then(function () { return turnOffLocally(); });
     });
   }
 

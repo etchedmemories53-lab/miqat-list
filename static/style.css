@@ -150,13 +150,17 @@ h1, h2, .today-hijri, .cal-head h1 { font-family: var(--font-brand); font-weight
 .city-option:hover, .city-option:focus { background: var(--surface-alt); }
 
 input, select, textarea, button { font: inherit; }
-input[type=text], input[type=number], input[type=email], input[type=tel], input[type=url], select, textarea {
+input[type=text], input[type=number], input[type=email], input[type=tel], input[type=url], select, textarea,
+input:not([type]), input[type=search], input[type=password], input[type=date], input[type=time], input[type=datetime-local] {
   width: 100%;
   background: var(--surface); color: var(--fg);
   border: 1px solid var(--border); border-radius: var(--r-md);
   padding: 10px 12px;
 }
 textarea { min-height: 8rem; resize: vertical; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-color: var(--gold); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 1.15em; height: 1.15em; vertical-align: -0.15em; }
+::placeholder { color: var(--muted); opacity: 0.8; }
 label { display: block; font-size: var(--fs-sm); font-weight: 500; margin-bottom: var(--sp-md); }
 label > input, label > select, label > textarea { margin-top: var(--sp-xs); }
 
