@@ -228,16 +228,21 @@ when claimed or by the 5-minute task.
 | `POST /tasks/notify` | `X-Task-Token` | scheduler |
 | `POST /admin/sponsors/<id>/suggestions`, `GET|POST /admin/notifications`, `POST /admin/notifications/run` | admin | admin |
 
-## Production setup (needs approval - not done)
+## Production setup (done 2026-12-10, project etched-memories-app)
 
-1. VAPID keys: `npx web-push generate-vapid-keys` (or `py_vapid`). Secrets
-   `mumineen-vapid-private-key`, `mumineen-task-token` in Secret Manager; public key as an env var.
-2. `deploy.yml`: env `VAPID_PUBLIC_KEY=...`; secrets `VAPID_PRIVATE_KEY=mumineen-vapid-private-key:latest`,
-   `TASK_TOKEN=mumineen-task-token:latest`. Without them push simply shows as unavailable.
-3. Cloud Scheduler job every 5 minutes: `POST https://<site>/tasks/notify` with header
-   `X-Task-Token: <token>`.
-4. Optional: Firestore TTL policy on `sync_pairings.expires_at`.
-5. Nothing else changes for the deployed site: no migration, new collections are created on first use.
+1. VAPID key pair (P-256). Private half: Secret Manager `mumineen-vapid-private-key`; public half:
+   `VAPID_PUBLIC_KEY` in `deploy.yml`. Task token: secret `mumineen-task-token`. Both secrets are
+   readable only by `mumineen-miqats-runtime@`. Changing the VAPID pair breaks every existing push
+   subscription (people must turn notifications on again) - don't rotate it casually.
+2. `deploy.yml` maps them to `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `TASK_TOKEN`.
+3. Cloud Scheduler job `mumineen-miqats-notify` (us-central1, `*/5 * * * *` UTC): `POST
+   https://mumineen-miqats-3857401997.us-central1.run.app/tasks/notify` with header `X-Task-Token`.
+   Created **paused**; resume it after the first deploy that includes `/tasks/notify`:
+   `gcloud scheduler jobs resume mumineen-miqats-notify --location=us-central1 --project=etched-memories-app`
+   To rotate the token: add a new secret version, redeploy, then
+   `gcloud scheduler jobs update http mumineen-miqats-notify --location=us-central1 --update-headers=X-Task-Token=<new>`.
+4. Optional: Firestore TTL policy on `sync_pairings.expires_at` (the task already purges them).
+5. No migration: new collections are created on first use.
 
 ## Tests
 

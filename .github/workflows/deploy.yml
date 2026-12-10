@@ -79,8 +79,13 @@ jobs:
             MEDIA_BUCKET=mumineen-miqats-media
             GOOGLE_SITE_VERIFICATION=7DhdWk22Agh9riachYTtLjXFKdKwFeR1E8dC2h0CeKw
             SMTP_USER=etched.memories53@gmail.com
+            # Web push (My Planner notifications): public half of the VAPID pair; the private half is a secret.
+            # The Cloud Scheduler job mumineen-miqats-notify (us-central1) POSTs /tasks/notify every 5 min with TASK_TOKEN.
+            VAPID_PUBLIC_KEY=BMerLNNZORbMGV6qAfkOFldSci9SZ-dW6u6fHyVpfh0ds6pjGd170ELPQkY0_Ih-N7ZXeXzq6RBgIY6K819vw9M
           secrets: |
             SECRET_KEY=mumineen-app-secret-key:latest
             GOOGLE_CLIENT_SECRET=mumineen-google-client-secret:latest
             GEMINI_API_KEY=mumineen-gemini-api-key:latest
             SMTP_PASSWORD=mumineen-smtp-password:latest
+            VAPID_PRIVATE_KEY=mumineen-vapid-private-key:latest
+            TASK_TOKEN=mumineen-task-token:latest
