@@ -37,7 +37,7 @@ IndexedDB database **`mumineen-miqats-personal`**, separate from everything else
 | `sync_queue` | `++seq, table, record_id` | written only when pref `sync_enabled === true`; never backed up |
 | `calendar_cache` (v2) | `id` | device copy of the Misri month table (`id: "misri"`), refreshed weekly; not synced or backed up |
 | `notification_log` (v2) | `id, sent_at` | one row per notification shown (key `reminder-id\|date` or `ev\|id\|occurrence\|n`) - stops duplicates across tabs and the service worker |
-| `sync_meta` (v2) | `id` | sync state + key (`state`), per-record server revisions (`rev:<id>`), `last_off`; never synced or backed up |
+| `sync_meta` (v2) | `id` | sync state (`state`: key + device pass only as `sealed`), the non-extractable `device_key`, per-record server revisions (`rev:<id>`), `last_off`; never synced or backed up |
 
 Every record: `id` (UUID v4), `created_at`, `updated_at` (ISO UTC), `deleted_at` (null or ISO -
 soft delete), `version` (starts at 1, +1 on every change). Callers can't set these.
@@ -178,7 +178,13 @@ device against `GET /api/v1/plugins`, so personal text never leaves it; only an 
 
 ## Encrypted sync (optional)
 
-- Turning it on creates a random AES-256-GCM key on the device. Each record is encrypted with
+- Turning it on creates a random AES-256-GCM key on the device. At rest it is never plain text: the key and the
+  device pass are sealed (AES-GCM) with a per-device **non-extractable** WebCrypto key (`sync_meta/device_key`), which
+  the browser lets the page use but never export. In use the sync key is a non-extractable CryptoKey; only approving
+  a new device unseals the raw bytes, to seal them for that device. Older plain records are sealed on first read.
+  Turning sync off deletes both. This stops copying the key out of storage, dev tools or profile dumps; it can't stop
+  code running live on the page, which could use the key (and read the notes) anyway.
+- Each record is encrypted with
   the record id as additional data (a ciphertext can't be moved to another id). Preference ids are
   hashed to UUIDs. Local-only prefs (`sync_enabled`, `ai_personal`, push choices) are never synced - AI consent is given per device.
 - Server: Firestore `sync_profiles/{pid}` (`rev`, `records`, `last_activity`),

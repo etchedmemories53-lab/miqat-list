@@ -168,7 +168,7 @@
     <thead><tr><th>Your data</th><th>Where it lives</th><th>Can we read it?</th><th>What leaves your device</th></tr></thead>
     <tbody>
       <tr><td>Events, notes, reminders, chats</td><td data-l="Where">Your device</td><td data-l="We read it">No</td><td data-l="Leaves">Nothing, or encrypted copies if you turn on sync</td></tr>
-      <tr><td>Sync key</td><td data-l="Where">Your devices</td><td data-l="We read it">No</td><td data-l="Leaves">Only sealed for a device you are connecting</td></tr>
+      <tr><td>Sync key</td><td data-l="Where">Your devices</td><td data-l="We read it">No</td><td data-l="Leaves">Only sealed for a device you are connecting. Stored sealed, never as text</td></tr>
       <tr><td>Synced copies</td><td data-l="Where">Our database</td><td data-l="We read it">No: we see how many, their size and when they changed</td><td data-l="Leaves">Encrypted on your device first</td></tr>
       <tr><td>Device names</td><td data-l="Where">Our database</td><td data-l="We read it" class="sec-yes">Yes</td><td data-l="Leaves">e.g. "Windows · Chrome", or the name you type</td></tr>
       <tr><td>Notifications</td><td data-l="Where">Our database</td><td data-l="We read it" class="sec-yes">Push address, time zone, reminder times</td><td data-l="Leaves">Times only, never what the reminder says</td></tr>
@@ -253,6 +253,7 @@
     <li><b>Private pages stay private</b><span>They are never cached, never shared with other websites, and hidden from search engines.</span></li>
     <li><b>Limits against abuse</b><span>Requests, AI questions and connection attempts are limited per visitor.</span></li>
     <li><b>HTTPS everywhere</b><span>Encryption and notifications refuse to run on an insecure connection.</span></li>
+    <li><b>Your key can't be copied out</b><span>On your device the sync key is stored sealed by a key your browser will let the app use but never reveal, so it can't be lifted from storage or developer tools.</span></li>
     <li><b>Keys kept locked away</b><span>The site's own keys live in Google Cloud's key store, readable only by the app.</span></li>
   </ul>
 

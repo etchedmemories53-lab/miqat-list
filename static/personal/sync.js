@@ -3,9 +3,13 @@
  * - Every record is encrypted HERE with AES-256-GCM (the browser's built-in WebCrypto - a
  *   vetted implementation) before upload. The server stores only {id, iv, ct}: it can't read
  *   the content or even tell a note from an event. Preference ids are hashed too.
- * - The key is made on the first device and lives only in this device's IndexedDB
- *   (sync_meta, never backed up or synced). A new device gets it during pairing, wrapped
- *   with an ECDH (P-256) shared secret that only the two devices can derive.
+ * - The key is made on the first device and lives only on the person's devices (sync_meta,
+ *   never backed up or synced). It is never stored as plain text: each device has its own
+ *   NON-EXTRACTABLE "device key" (a WebCrypto key the browser lets us use but never read),
+ *   and the sync key and this device's sync pass are stored sealed with it. In use, the sync
+ *   key is a non-extractable CryptoKey in memory. Only approving a new device unseals the raw
+ *   bytes, briefly, to seal them again for that device - with an ECDH (P-256) shared secret
+ *   that only the two devices can derive.
  * - Conflicts: each upload says which server revision it was based on. If the server has
  *   a newer one, the newer EDIT wins (higher version, then later updated_at) and the
  *   other copy is replaced; the count is shown in Settings.
@@ -39,8 +43,9 @@
 
   // ------------------------------------------------------------------ record encryption
 
-  function importKey(rawB64) {
-    return subtle.importKey("raw", unb64(rawB64), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  function importKey(key) {  // a CryptoKey already, or raw bytes as base64 (tests, pairing)
+    if (typeof key !== "string") return Promise.resolve(key);
+    return subtle.importKey("raw", unb64(key), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
   }
   function newKey() { return b64(randomBytes(32)); }
 
@@ -74,9 +79,78 @@
   // ------------------------------------------------------------------ state
 
   function store() { return P().store(); }
-  function getState() { return store().getLocal("sync_meta", STATE); }
-  function putState(s) { return store().putLocal("sync_meta", Object.assign({ id: STATE }, s)); }
-  function patchState(patch) { return getState().then(function (s) { return s ? putState(Object.assign(s, patch)) : null; }); }
+
+  // ------------------------------------------------------------------ sealed key storage
+
+  var DEVICE_KEY = "device_key";
+  var memo = null;  // {sealed_ct, key: non-extractable CryptoKey, token} - unsealed once per page
+
+  /** This device's own non-extractable AES-GCM key, made on first use. */
+  var deviceKeyP = null;  // one in-flight lookup, so two first uses can't make two different keys
+  function deviceKey() {
+    if (!deviceKeyP) {
+      deviceKeyP = store().getLocal("sync_meta", DEVICE_KEY).then(function (rec) {
+        if (rec && rec.key) return rec.key;
+        return subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]).then(function (k) {
+          return store().putLocal("sync_meta", { id: DEVICE_KEY, key: k, created_at: new Date().toISOString() }).then(function () { return k; });
+        });
+      });
+      deviceKeyP.catch(function () { deviceKeyP = null; });
+    }
+    return deviceKeyP;
+  }
+  function seal(secrets) {
+    var iv = randomBytes(12);
+    return deviceKey().then(function (dk) {
+      return subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: enc.encode("mm-sync-state") }, dk, enc.encode(JSON.stringify(secrets)));
+    }).then(function (ct) { return { iv: b64(iv), ct: b64(ct) }; });
+  }
+  function unseal(sealed) {
+    return deviceKey().then(function (dk) {
+      return subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.iv), additionalData: enc.encode("mm-sync-state") }, dk, unb64(sealed.ct));
+    }).then(function (pt) { return JSON.parse(dec.decode(pt)); });
+  }
+
+  /** The stored record as is: no secrets in it (except an old-format one, sealed on next read). */
+  function rawState() { return store().getLocal("sync_meta", STATE); }
+
+  /** Write state; key and token are sealed, never stored as plain text. */
+  function putState(s) {
+    var rec = Object.assign({ id: STATE }, s), secrets = { key: rec.key, token: rec.token };
+    delete rec.key; delete rec.token;
+    memo = null;
+    return seal(secrets).then(function (sealed) { rec.sealed = sealed; return store().putLocal("sync_meta", rec); });
+  }
+
+  /** State for use: token as text, key as a non-extractable CryptoKey. */
+  function getState() {
+    return rawState().then(function (rec) {
+      if (!rec) return null;
+      if (rec.key || rec.token) return putState(rec).then(getState);  // older format: seal it now
+      if (!rec.sealed) return null;
+      var ready = memo && memo.sealed_ct === rec.sealed.ct ? Promise.resolve(memo) :
+        unseal(rec.sealed).then(function (x) {
+          return importKey(x.key).then(function (k) { memo = { sealed_ct: rec.sealed.ct, key: k, token: x.token }; return memo; });
+        });
+      return ready.then(function (m) {
+        var out = Object.assign({}, rec, { key: m.key, token: m.token });
+        delete out.sealed;
+        return out;
+      });
+    });
+  }
+
+  /** The raw sync key (base64) - only to seal it for a device being approved. */
+  function rawKey() {
+    return rawState().then(function (rec) {
+      if (!rec || !rec.sealed) throw SyncFailure("Turn on sync first.", "off");
+      return unseal(rec.sealed).then(function (x) { return x.key; });
+    });
+  }
+
+  function patchState(patch) {
+    return rawState().then(function (s) { return s ? store().putLocal("sync_meta", Object.assign(s, patch)) : null; });
+  }
 
   function SyncFailure(message, code, status) { var e = new Error(message); e.code = code; e.status = status; return e; }
 
@@ -107,9 +181,10 @@
 
   function turnOffLocally(reason) {
     return store().setPref("sync_enabled", false).then(function () {
-      return getState();
+      return rawState();
     }).then(function (s) {
-      return store().deleteLocal("sync_meta", STATE).then(function () {
+      memo = null; deviceKeyP = null;
+      return Promise.all([store().deleteLocal("sync_meta", STATE), store().deleteLocal("sync_meta", DEVICE_KEY)]).then(function () {
         return store().putLocal("sync_meta", { id: "last_off", reason: reason || null, at: new Date().toISOString(),
           device_name: s && s.device_name });
       });
@@ -251,7 +326,7 @@
   }
 
   function status() {
-    return Promise.all([getState(), store().pendingSync(), store().getLocal("sync_meta", "last_off")]).then(function (r) {
+    return Promise.all([rawState(), store().pendingSync(), store().getLocal("sync_meta", "last_off")]).then(function (r) {
       var s = r[0];
       return { enabled: !!s, device_name: s && s.device_name, last_sync_at: s && s.last_sync_at, last_error: s && s.last_error,
         conflicts: (s && s.conflicts) || 0, pending: s ? r[1].length : 0, last_off: r[2] };
@@ -295,12 +370,12 @@
   function cancelPairing(id) { return getState().then(function (s) { return call("DELETE", "/pairings/" + id, null, s).catch(function () {}); }); }
   function approve(id, joinerPub) {
     var mine;
-    return Promise.all([getState(), subtle.generateKey(ECDH, true, ["deriveBits"])]).then(function (r) {
+    return Promise.all([getState(), subtle.generateKey(ECDH, false, ["deriveBits"])]).then(function (r) {
       var state = r[0];
       mine = r[1];
       return wrapKey(mine.privateKey, joinerPub, id).then(function (k) {
         var iv = randomBytes(12);
-        return subtle.encrypt({ name: "AES-GCM", iv: iv }, k, unb64(state.key)).then(function (wrapped) {
+        return rawKey().then(function (raw) { return subtle.encrypt({ name: "AES-GCM", iv: iv }, k, unb64(raw)); }).then(function (wrapped) {
           return subtle.exportKey("raw", mine.publicKey).then(function (pub) {
             return call("POST", "/pairings/" + id + "/approve", { wrapped_key: b64(wrapped), wrap_iv: b64(iv), approver_pub: b64(pub) }, state);
           });
@@ -314,7 +389,7 @@
   function join(code, name) {
     name = name || deviceName();
     if (!subtle) return Promise.reject(SyncFailure("This browser can't encrypt data (it needs a secure https connection).", "crypto"));
-    return subtle.generateKey(ECDH, true, ["deriveBits"]).then(function (keys) {
+    return subtle.generateKey(ECDH, false, ["deriveBits"]).then(function (keys) {
       return subtle.exportKey("raw", keys.publicKey).then(function (pub) {
         var pubB64 = b64(pub);
         return call("POST", "/pair/join", { code: code, device_name: name, pub: pubB64 }).then(function (res) {
@@ -345,6 +420,6 @@
     startPairing: startPairing, pairingStatus: pairingStatus, cancelPairing: cancelPairing, approve: approve,
     join: join, checkJoin: checkJoin, cancelJoin: cancelJoin, fingerprint: fingerprint, deviceName: deviceName,
     // exposed for tests
-    _encrypt: encrypt, _decrypt: decrypt, _newKey: newKey, _syncId: syncId, _newer: newer, LOCAL_PREFS: LOCAL_PREFS,
+    _encrypt: encrypt, _decrypt: decrypt, _newKey: newKey, _syncId: syncId, _newer: newer, _state: getState, LOCAL_PREFS: LOCAL_PREFS,
   };
 })(typeof window !== "undefined" ? window : self);
