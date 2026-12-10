@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import date, datetime, timedelta
 
-from flask import Flask, Response, abort, jsonify, make_response, render_template, request, url_for
+from flask import Flask, Response, abort, jsonify, make_response, render_template, request, send_from_directory, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import admin_views
@@ -421,6 +421,7 @@ def robots():
         "Disallow: /api/v1/ask",
         "Disallow: /api/v1/sponsors/",
         "Disallow: /download.csv",
+        "Disallow: /my/",
         "",
         f"Sitemap: {url_for('sitemap', _external=True)}",
         "",
@@ -473,6 +474,26 @@ def _year_page(hijri_year: int):
 @app.get("/calendar-sync")
 def calendar_sync():
     return render_template("seo/calendar_sync.html", main=subscribe_links("main"), all_=subscribe_links("all"))
+
+
+# ---------------------------------------------------------------- personal pages (/my/)
+# Personal data (events, notes, reminders, chats) lives ONLY in the visitor's browser
+# (IndexedDB, static/personal/db.js). These routes serve the page shell and its code;
+# no route on this server accepts, stores or returns personal data.
+
+@app.get("/my/")
+def my_home():
+    resp = make_response(render_template("my/index.html"))
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
+
+@app.get("/my/sw.js")
+def my_sw():
+    """Offline support for /my/ pages (scope = /my/, so the public pages are unaffected)."""
+    resp = send_from_directory(app.static_folder, "personal/sw.js", mimetype="text/javascript", max_age=0)
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @app.get("/about")

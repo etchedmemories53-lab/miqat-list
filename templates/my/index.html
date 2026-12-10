@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}My data on this device — {{ app_name }}{% endblock %}
+{% block description %}Your personal Mumineen Miqats data is saved only on this device.{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<article class="seo-page my-page" data-my data-sw="{{ url_for('my_sw') }}">
+  <h1>My data</h1>
+  <p class="lead">Your personal calendar, notes, Amal reminders and chats are saved <b>only on this device</b>, in this browser.
+    They are not sent to our server, and you don't need an account.</p>
+
+  <div class="flash error" data-error role="alert" hidden></div>
+  <div class="flash" data-ok role="status" hidden></div>
+
+  <div class="card my-status">
+    <div class="my-row"><span>🔒 Where it's saved</span><b data-state>Checking…</b></div>
+    <div class="my-row"><span>☁️ Sync across devices</span><b>Off</b><span class="muted small">optional - coming later, encrypted</span></div>
+    <div class="my-row"><span>💾 Space used by this site</span><b data-usage>…</b></div>
+    <div class="my-row"><span>🛡️ Protected from automatic clearing</span><b data-persisted>…</b>
+      <button type="button" class="btn ghost small" data-persist hidden>Protect my data</button></div>
+  </div>
+
+  <h2>What's saved</h2>
+  <table class="seo-table" data-counts>
+    <thead><tr><th scope="col">Section</th><th scope="col">Items</th></tr></thead>
+    <tbody><tr><td colspan="2" class="muted">Loading…</td></tr></tbody>
+  </table>
+
+  <h2>Backup</h2>
+  <p>Download everything as one file, to keep safe or to move to another phone or computer.
+    <b>The file isn't encrypted</b> - anyone with it can read your notes, so keep it private.</p>
+  <p><button type="button" class="btn" data-backup>Download backup</button></p>
+
+  <h2>Restore from a backup</h2>
+  <form data-restore class="my-restore">
+    <label>Backup file <input type="file" accept="application/json,.json" required></label>
+    <fieldset>
+      <legend class="sr-only">How to restore</legend>
+      <label><input type="radio" name="mode" value="merge" checked> Merge - keep what's here and add the backup (newer copies win)</label>
+      <label><input type="radio" name="mode" value="replace"> Replace - make this device exactly like the backup</label>
+    </fieldset>
+    <button class="btn ghost" type="submit">Restore</button>
+  </form>
+
+  <h2>Delete my data</h2>
+  <p>Removes all your personal data from this device. It can't be undone - download a backup first if you might need it.
+    Use this before giving away or sharing a phone.</p>
+  <p><button type="button" class="btn danger" data-clear>Delete all my personal data</button></p>
+
+  <noscript><p class="flash error">This page needs JavaScript to read the data saved on your device.</p></noscript>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/dexie-4.4.7.min.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/db.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/my.js') }}"></script>
+{% endblock %}

@@ -534,3 +534,12 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 .city-dialog-close { position: absolute; top: 8px; right: 8px; margin: 0; }
 .city-dialog-close .btn { padding: 4px 10px; }
 .city-dialog .city-box { margin-top: var(--sp-md); }
+
+/* ---------------------------------------------------------------- /my/ (personal data on this device) */
+.my-status { display: grid; gap: 10px; }
+.my-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.my-row > span:first-child { min-width: 15em; color: var(--muted); }
+.my-row b.ok { color: var(--success); }
+.my-restore { display: grid; gap: var(--sp-sm); justify-items: start; }
+.my-restore fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.my-restore fieldset label { display: flex; gap: 8px; align-items: baseline; }

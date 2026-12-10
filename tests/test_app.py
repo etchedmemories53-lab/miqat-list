@@ -634,3 +634,26 @@ def test_header_city_chip_on_every_page(client):
     assert 'class="city-chip-name">Mumbai<' in client.get("/miqaats").get_data(as_text=True)
     client.get("/?city_id=")  # forget
     assert 'class="city-chip-name">Set city<' in client.get("/calendar").get_data(as_text=True)
+
+
+def test_personal_pages_shell_only_and_no_personal_data_endpoints(client):
+    import app as app_module
+
+    r = client.get("/my/")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and r.headers["X-Robots-Tag"] == "noindex, nofollow" and 'content="noindex, nofollow"' in html
+    assert "vendor/dexie-4.4.7.min.js" in html and "personal/db.js" in html and 'data-sw="/my/sw.js"' in html
+    assert client.get("/my").status_code in (301, 308)
+    sw = client.get("/my/sw.js")
+    assert sw.mimetype == "text/javascript" and "no-cache" in sw.headers["Cache-Control"] and b"mm-personal-" in sw.data
+    assert client.get("/static/vendor/dexie-4.4.7.min.js").status_code == 200
+    assert "Disallow: /my/" in client.get("/robots.txt").get_data(as_text=True)
+    assert "/my/" not in client.get("/sitemap.xml").get_data(as_text=True)
+    assert not [p for p in client.get("/api/v1/openapi.json").get_json()["paths"] if "/my" in p or "personal" in p]
+
+    # Personal data never reaches the server: the only routes that accept data are these
+    # known public/admin ones. Adding one (e.g. encrypted sync) must be a deliberate change here.
+    writes = sorted(rule.endpoint for rule in app_module.app.url_map.iter_rules()
+                    if rule.methods & {"POST", "PUT", "PATCH", "DELETE"} and not rule.endpoint.startswith("admin."))
+    assert writes == ["api_ask", "api_sponsor_chat", "api_sponsor_lead", "api_track"], writes
+    assert not [r.rule for r in app_module.app.url_map.iter_rules() if r.rule.startswith("/my/") and r.endpoint not in ("my_home", "my_sw")]
