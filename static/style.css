@@ -570,6 +570,7 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 .my-pill.ok { background: var(--accent-soft); color: var(--fg); }
 .my-pill.warn { background: var(--gold-soft); color: var(--fg); }
 .due-banner { display: grid; gap: 4px; border-color: var(--gold); }
+.my-shell [hidden], .my-dialog [hidden] { display: none !important; }  /* "hidden" must win over display rules (e.g. the due banner) */
 .my-page h1 { margin: var(--sp-sm) 0; }
 .my-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-sm); flex-wrap: wrap; }
 .my-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--sp-sm); margin: var(--sp-md) 0; }
