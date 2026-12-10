@@ -60,6 +60,11 @@ jobs:
       # default env-var merge strategy keeps it. Change it with
       #   gcloud run services update mumineen-miqats --region us-central1 \
       #     --update-env-vars "^|^ALLOWED_EMAILS=a@x.com,b@y.com"
+      # Web push (My Planner notifications): VAPID_PUBLIC_KEY below is the public half
+      # of the VAPID pair; the private half is the secret VAPID_PRIVATE_KEY. The Cloud
+      # Scheduler job mumineen-miqats-notify (us-central1) POSTs /tasks/notify every
+      # 5 min with header X-Task-Token = TASK_TOKEN.
+      # Never put comments INSIDE env_vars/secrets: each line there becomes a variable.
       - name: Deploy to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
@@ -79,8 +84,6 @@ jobs:
             MEDIA_BUCKET=mumineen-miqats-media
             GOOGLE_SITE_VERIFICATION=7DhdWk22Agh9riachYTtLjXFKdKwFeR1E8dC2h0CeKw
             SMTP_USER=etched.memories53@gmail.com
-            # Web push (My Planner notifications): public half of the VAPID pair; the private half is a secret.
-            # The Cloud Scheduler job mumineen-miqats-notify (us-central1) POSTs /tasks/notify every 5 min with TASK_TOKEN.
             VAPID_PUBLIC_KEY=BMerLNNZORbMGV6qAfkOFldSci9SZ-dW6u6fHyVpfh0ds6pjGd170ELPQkY0_Ih-N7ZXeXzq6RBgIY6K819vw9M
           secrets: |
             SECRET_KEY=mumineen-app-secret-key:latest
