@@ -1,4 +1,4 @@
-/* Amal & Sunnat reminders - a small rule engine. Works in pages and in the service worker.
+/* Amal reminders - a small rule engine. Works in pages and in the service worker.
  *
  * A reminder is one record in the `reminders` table:
  *   {rule_type, title, message, enabled, time: "HH:MM", tz: "" (= this device's zone) | IANA zone,
@@ -45,7 +45,7 @@
       label: "Friday nail cutting",
       calendar_type: "gregorian",
       recurrence: "Every Friday",
-      defaults: { title: "Friday nail cutting", message: "It's Friday - a reminder for nail cutting (Sunnat).", time: "09:00" },
+      defaults: { title: "Friday nail cutting", message: "It's Friday - a reminder for nail cutting.", time: "09:00" },
       dates: function (r, a, b) { return weekdayDates(a, b, FRIDAY); },
     },
     five_tuesday_sadaqa: {
@@ -181,7 +181,11 @@
       var have = {};
       rows.forEach(function (r) { have[r.rule_type] = true; });
       var missing = builtInDefaults().filter(function (d) { return !have[d.rule_type]; });
-      return Promise.all(missing.map(function (d) { return store.create("reminders", d, { id: BUILT_IN_IDS[d.rule_type] }); }));
+      // earlier wording of a default message, replaced only if the person never changed it
+      var OLD = { "It's Friday - a reminder for nail cutting (Sunnat).": "It's Friday - a reminder for nail cutting." };
+      var fixes = rows.filter(function (x) { return x.built_in && OLD[x.message]; })
+        .map(function (x) { return store.update("reminders", x.id, { message: OLD[x.message] }); });
+      return Promise.all(fixes.concat(missing.map(function (d) { return store.create("reminders", d, { id: BUILT_IN_IDS[d.rule_type] }); })));
     });
   }
 
