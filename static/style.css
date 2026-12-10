@@ -662,3 +662,8 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (min-width: 720px) {
   .my-cell { min-height: 4.4rem; }
 }
+
+/* One-line sponsor mention inside a personal dialog (e.g. New note) */
+.sponsor-slug { margin: var(--sp-sm) 0 0; font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sponsor-slug a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.sponsor-slug a:hover { text-decoration: underline; }

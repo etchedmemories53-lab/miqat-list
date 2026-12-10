@@ -46,6 +46,10 @@
       <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
       <button class="btn danger" type="button" data-note-delete hidden>Delete</button>
     </div>
+    {# A tiny, static sponsor line - the same for everyone; nothing about the note is used or sent. #}
+    <p class="sponsor-slug"><span class="plugin-label">Sponsored</span>
+      Keep a memory forever - <a href="{{ url_for('sponsor_page', sponsor_id='etched-memories') }}" target="_blank" rel="noopener sponsored"
+        data-track="click_plugin_etched-memories">engraved keepsakes by Etched Memories →</a></p>
   </form>
 </dialog>
 {% endblock %}
