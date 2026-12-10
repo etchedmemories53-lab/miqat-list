@@ -519,3 +519,18 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 .api-out { max-height: 420px; overflow: auto; background: var(--surface-alt); border-radius: var(--r-sm); padding: 10px; font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-word; }
 .api-op > table.api-params { width: calc(100% - 24px); }
 .api-try input, .api-try select { width: 100%; box-sizing: border-box; }
+
+/* ---------------------------------------------------------------- header city chip + city box */
+.city-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 9.5rem; height: 36px; padding: 0 12px 0 9px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--fg); border-radius: var(--r-pill);
+  font: 600 var(--fs-sm)/1 var(--font); cursor: pointer;
+}
+.city-chip:hover { border-color: var(--gold); }
+.city-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) { .city-chip { max-width: 6.5rem; } .wordmark { font-size: .95rem; } }
+.city-dialog { position: fixed; top: 12vh; margin: 0 auto; overflow: visible; }
+.city-dialog h3 { margin: 0 0 4px; }
+.city-dialog-close { position: absolute; top: 8px; right: 8px; margin: 0; }
+.city-dialog-close .btn { padding: 4px 10px; }
+.city-dialog .city-box { margin-top: var(--sp-md); }

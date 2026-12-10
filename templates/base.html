@@ -53,6 +53,12 @@
         <a href="{{ url_for('ask_page') }}" class="nav-link {{ 'active' if ep == 'ask_page' }}">Ask about Miqat</a>
       </nav>
       <div class="nav-tools">
+        {% if not ep.startswith('admin.') %}
+        <button type="button" class="city-chip" data-open-city aria-haspopup="dialog"
+                title="{{ ('Sunrise and sunset for ' ~ header_city.name ~ ' - change city') if header_city else 'Choose your city for sunrise and sunset' }}">
+          <span aria-hidden="true">📍</span><span class="city-chip-name">{{ header_city.name if header_city else 'Set city' }}</span>
+        </button>
+        {% endif %}
         {% if current_user %}<a href="{{ url_for('admin.index') }}" class="nav-link {{ 'active' if ep.startswith('admin.') }}">Admin</a>{% endif %}
         <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle light/dark mode">🌙</button>
       </div>
@@ -126,6 +132,16 @@
   </nav>
 
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  {% if not ep.startswith('admin.') %}
+  {% from "_macros.html" import city_picker %}
+  <dialog id="city-dialog" class="city-dialog" aria-labelledby="city-dialog-title">
+    <form method="dialog" class="city-dialog-close"><button class="btn ghost" aria-label="Close">✕</button></form>
+    <h3 id="city-dialog-title">Your city</h3>
+    <p class="muted small">Sunrise and sunset times on every date{% if header_city %} are shown for <b>{{ header_city.name }}, {{ header_city.country_name }}</b>{% endif %}.</p>
+    {{ city_picker(header_city) }}
+  </dialog>
+  {% endif %}
+  <script src="{{ url_for('static', filename='city.js') }}"></script>
   <script>
     // Outbound clicks (sponsor website / WhatsApp / email / products) are counted
     // anonymously for the admin Traffic page; the link itself is untouched.

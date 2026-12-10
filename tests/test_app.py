@@ -211,7 +211,7 @@ def test_clean_messages_validation():
 def test_home_filters_and_csv(client):
     html = client.get("/?year=1440&priority=3&city_id=1275339").get_data(as_text=True)
     assert 'name="year" value="1440"' in html and 'value="3" selected' in html and "Mumbai" in html
-    assert 'name="city_id" id="city-id" value="1275339"' in html
+    assert 'name="city_id" data-city-hidden value="1275339"' in html
     r = client.get("/download.csv?year=1446&priority=1&city_id=1275339")
     assert r.status_code == 200 and r.mimetype == "text/csv"
     rows = r.get_data(as_text=True).splitlines()
@@ -621,3 +621,16 @@ def test_per_visitor_rate_limit(client, monkeypatch):
     client.get("/login")  # signed-in admins aren't limited
     for _ in range(4):
         assert client.get("/about").status_code == 200
+
+
+def test_header_city_chip_on_every_page(client):
+    client.delete_cookie("city_id")
+    html = client.get("/about").get_data(as_text=True)
+    assert 'class="city-chip-name">Set city<' in html and 'id="city-dialog"' in html
+    assert html.count("static/city.js") == 1
+    html = client.get("/?city_id=1275339").get_data(as_text=True)  # Mumbai, then remembered
+    assert 'class="city-chip-name">Mumbai<' in html
+    assert html.count("data-city-picker") == 2  # header box + home filter, both work (no duplicate ids)
+    assert 'class="city-chip-name">Mumbai<' in client.get("/miqaats").get_data(as_text=True)
+    client.get("/?city_id=")  # forget
+    assert 'class="city-chip-name">Set city<' in client.get("/calendar").get_data(as_text=True)

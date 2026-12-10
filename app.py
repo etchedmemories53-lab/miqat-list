@@ -84,6 +84,7 @@ def inject_globals():
         "sponsors_list": [sponsors.public_view(s) for s in sponsors.all_sponsors()],
         "chat_enabled": ai.enabled(),
         "footer_hijri_year": seo.current_hijri_year(),
+        "header_city": _city(),  # shown in the header chip (from ?city_id= or the remembered cookie)
         # Google Search Console "HTML tag" verification code (just the content="..." value)
         "google_site_verification": os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
     }
