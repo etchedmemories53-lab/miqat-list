@@ -1,0 +1,56 @@
+{% extends "my/_layout.html" %}
+
+{% block title %}Amal Reminders — {{ app_name }}{% endblock %}
+{% block description %}Optional Amal and Sunnat reminders - saved only on this device.{% endblock %}
+
+{% block my_content %}
+<section class="my-page" data-rem-page>
+  <h1>Amal Reminders</h1>
+  <p class="muted small">All optional - switch on the ones you want. Times use this device's time zone (<b data-tz></b>) unless you pick another.</p>
+
+  <div class="card notif-note" data-notif-note>
+    <b>How reminders reach you</b>
+    <p class="small" data-notif-state>Checking notification permission…</p>
+    <p class="small muted">While any <i>My</i> page is open, due reminders show right away. To get them when the app is closed, turn on
+      <a href="{{ url_for('my_settings') }}#notifications">notifications</a> - on iPhone this needs the site added to the Home Screen (iOS 16.4+).
+      Browsers may delay notifications to save battery, so treat them as a helpful nudge, not an alarm.</p>
+  </div>
+
+  <div data-rem-list><p class="muted">Loading…</p></div>
+
+  <h2>Which Misri months have five Tuesdays?</h2>
+  <p class="muted small">Counted on the actual Misri months from this app's calendar - not Gregorian months. A month with five Tuesdays gets the Sadaqa reminder on all five; a month with four gets none.</p>
+  <div class="table-scroll"><table class="seo-table" data-sadaqa-table>
+    <thead><tr><th scope="col">Misri month</th><th scope="col">Dates</th><th scope="col">Tuesdays</th></tr></thead>
+    <tbody><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+  </table></div>
+
+  <h2>Add your own reminder</h2>
+  <form class="card" data-add-rem>
+    <div class="row">
+      <label>Reminder <input name="title" required maxlength="80" placeholder="e.g. Recite Surat al-Kahf"></label>
+      <label>Repeats
+        <select name="rule_type">
+          <option value="weekly">Every week on…</option>
+          <option value="daily">Every day</option>
+          <option value="misri_monthly">A day of every Misri month</option>
+        </select>
+      </label>
+      <label data-param="weekday">Day
+        <select name="weekday">{% for d in ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"] %}<option value="{{ loop.index0 }}" {{ 'selected' if d == 'Thursday' }}>{{ d }}</option>{% endfor %}</select>
+      </label>
+      <label data-param="misri_day" hidden>Misri day <input type="number" name="misri_day" min="1" max="30" value="1"></label>
+      <label>Time <input type="time" name="time" value="09:00" required></label>
+    </div>
+    <label>Message (optional) <input name="message" maxlength="200"></label>
+    <button class="btn" type="submit">Add reminder</button>
+  </form>
+
+  <h2>Coming up (next 14 days)</h2>
+  <ul class="my-list" data-coming><li class="muted">Loading…</li></ul>
+</section>
+{% endblock %}
+
+{% block my_scripts %}
+<script src="{{ url_for('static', filename='personal/reminders-ui.js') }}"></script>
+{% endblock %}

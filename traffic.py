@@ -11,7 +11,7 @@ Storage (Firestore), written with merge + Increment so no reads per hit:
                              days{date: n}, pages{key: n}, events{key: n}
 
 Event keys: chat_miqat, chat_<sponsor>, lead_<sponsor>,
-click_<website|whatsapp|email|product>_<sponsor>.
+click_<website|whatsapp|email|product|plugin>_<sponsor>, plugin_<sponsor> (a Sponsored card shown under a chat answer).
 """
 
 from __future__ import annotations
@@ -31,7 +31,8 @@ log = logging.getLogger(__name__)
 KEEP_DAYS = 400  # a year plus a bit, so this month can be compared with last year's
 VID_COOKIE = "vid"
 VID_RE = re.compile(r"^[A-Za-z0-9_-]{16,32}$")
-CLICK_RE = re.compile(r"^click_(website|whatsapp|email|product)_([a-z0-9-]{1,40})$")
+CLICK_RE = re.compile(r"^click_(website|whatsapp|email|product|plugin)_([a-z0-9-]{1,40})$")
+PLUGIN_RE = re.compile(r"^plugin_([a-z0-9-]{1,40})$")  # a Sponsored chat card was shown
 SUB_RE = re.compile(r"^sub_(apple|google|outlook|copy)$")  # "Add to my calendar" buttons
 FEED_CLIENTS = (("google", ("google",)), ("apple", ("ios/", "macos", "calendaragent", "dataaccessd", "iphone", "mac os")),
                 ("outlook", ("microsoft", "outlook", "exchange")))
@@ -246,6 +247,7 @@ def summary(days: int, sponsor_names: dict[str, str]) -> dict:
             "website": events.get(f"click_website_{sid}", 0), "whatsapp": events.get(f"click_whatsapp_{sid}", 0),
             "email": events.get(f"click_email_{sid}", 0), "products": events.get(f"click_product_{sid}", 0),
             "leads": events.get(f"lead_{sid}", 0),
+            "plugin_shown": events.get(f"plugin_{sid}", 0), "plugin_clicks": events.get(f"click_plugin_{sid}", 0),
         })
 
     peak = max([d["visitors"] for d in by_day] + [1])

@@ -66,6 +66,9 @@
         b.dataset.count = t;
         tr.appendChild(a); tr.appendChild(b); body.appendChild(tr);
       });
+      if (window.MMSync) window.MMSync.status().then(function (st) {
+        set("[data-sync-state]", st.enabled ? "On (encrypted) · last synced " + (st.last_sync_at ? new Date(st.last_sync_at).toLocaleString() : "not yet") : "Off");
+      }).catch(function () {});
       set("[data-usage]", info.usage == null ? "unknown" : bytes(info.usage) + (info.quota ? " of " + bytes(info.quota) + " available" : ""));
       var persistBtn = root.querySelector("[data-persist]");
       if (info.persisted === true) { set("[data-persisted]", "Yes"); persistBtn.hidden = true; }
@@ -120,9 +123,6 @@
   });
 
   refresh();
-
-  // Offline: lets the personal pages open without a connection.
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register(root.dataset.sw, { scope: "/my/" }).catch(function () { /* optional */ });
-  }
+  document.addEventListener("mm:remote-changes", refresh);
+  // (the offline worker is registered by common.js)
 })();

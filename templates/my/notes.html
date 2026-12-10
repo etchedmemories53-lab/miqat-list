@@ -1,0 +1,55 @@
+{% extends "my/_layout.html" %}
+
+{% block title %}My Notes — {{ app_name }}{% endblock %}
+{% block description %}Your notes and journal - saved only on this device.{% endblock %}
+
+{% block my_content %}
+<section class="my-page" data-notes-page>
+  <div class="my-head">
+    <h1>My Notes</h1>
+    <button type="button" class="btn" data-new-note>+ New note</button>
+  </div>
+  <p class="muted small">Reflections, waaz notes, duas, family memories, commitments. Saved only on this device -
+    <a href="{{ url_for('my_home') }}#backup">back up or restore</a> as a JSON file.</p>
+
+  <label class="my-search">Search my notes <input type="search" data-note-search placeholder="Words, tags or a miqaat" autocomplete="off"></label>
+  <div class="chips" data-tag-filter></div>
+  <div data-note-list><p class="muted">Loading…</p></div>
+</section>
+
+<dialog class="my-dialog wide" data-note-dialog aria-labelledby="note-heading">
+  <form method="dialog" data-note-form novalidate>
+    <h2 id="note-heading" data-note-heading>New note</h2>
+    <label>Title <input name="title" maxlength="160" placeholder="e.g. Ashara Reflections 1448H"></label>
+    <label>Note <textarea name="body" rows="10" maxlength="200000" placeholder="Write here…"></textarea></label>
+    <div class="row">
+      <label>Date <input type="date" name="note_date"></label>
+      <label>Tags <input name="tags" placeholder="ashara, waaz, dua" list="tag-suggestions" autocomplete="off">
+        <datalist id="tag-suggestions">
+          <option>ashara</option><option>ramadan</option><option>waaz</option><option>dua</option><option>family</option><option>commitment</option><option>reflection</option>
+        </datalist></label>
+    </div>
+    <fieldset class="link-pick"><legend>Linked miqaats</legend>
+      <div class="chips" data-linked-miqaats></div>
+      <div class="link-search">
+        <input type="search" data-miqaat-search placeholder="Find a miqaat to link (e.g. Ashura)" autocomplete="off" aria-label="Find a miqaat">
+        <ul class="link-results" data-miqaat-results></ul>
+      </div>
+    </fieldset>
+    <fieldset class="link-pick"><legend>Linked personal dates</legend>
+      <div class="chips" data-linked-events></div>
+      <select data-event-pick aria-label="Link one of my events"><option value="">+ Link one of my events…</option></select>
+    </fieldset>
+    <p class="flash error" data-note-error hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" value="save">Save</button>
+      <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn danger" type="button" data-note-delete hidden>Delete</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block my_scripts %}
+<script src="{{ url_for('static', filename='personal/notes.js') }}"></script>
+{% endblock %}

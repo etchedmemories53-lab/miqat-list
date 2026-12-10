@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{# Shared shell for the personal pages: section tabs, status line, messages, due reminders. #}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block canonical %}{{ url_for(request.endpoint, _external=True) }}{% endblock %}
+
+{% block content %}
+<div class="my-shell" data-sw="{{ url_for('my_sw') }}">
+  <nav class="my-tabs" aria-label="My sections">
+    {% for ep, (path, _tpl, label) in my_pages.items() %}
+      <a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep }}" {{ 'aria-current=page' if request.endpoint == ep }}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="my-statusline" data-my-status aria-live="polite"><span class="my-pill">…</span></div>
+  <div class="flash" data-my-flash role="status" hidden></div>
+  <div class="due-banner card" data-due hidden aria-live="polite"></div>
+  {% block my_content %}{% endblock %}
+  <noscript><p class="flash error">These pages need JavaScript to read the data saved on your device.</p></noscript>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/dexie-4.4.7.min.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/db.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/cal.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/reminders.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/sync.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/common.js') }}"></script>
+{% block my_scripts %}{% endblock %}
+{% endblock %}

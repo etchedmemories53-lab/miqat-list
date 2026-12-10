@@ -651,9 +651,17 @@ def test_personal_pages_shell_only_and_no_personal_data_endpoints(client):
     assert "/my/" not in client.get("/sitemap.xml").get_data(as_text=True)
     assert not [p for p in client.get("/api/v1/openapi.json").get_json()["paths"] if "/my" in p or "personal" in p]
 
-    # Personal data never reaches the server: the only routes that accept data are these
-    # known public/admin ones. Adding one (e.g. encrypted sync) must be a deliberate change here.
+    # Readable personal data never reaches the server: the only routes that accept data are
+    # these known ones. The papi.* ones are the opt-in extras - encrypted sync (ciphertext only),
+    # pairing, push wake-up times, and the user-initiated assistant (stores nothing). Adding a
+    # route that accepts data must be a deliberate change here.
     writes = sorted(rule.endpoint for rule in app_module.app.url_map.iter_rules()
                     if rule.methods & {"POST", "PUT", "PATCH", "DELETE"} and not rule.endpoint.startswith("admin."))
-    assert writes == ["api_ask", "api_sponsor_chat", "api_sponsor_lead", "api_track"], writes
-    assert not [r.rule for r in app_module.app.url_map.iter_rules() if r.rule.startswith("/my/") and r.endpoint not in ("my_home", "my_sw")]
+    assert writes == ["api_ask", "api_sponsor_chat", "api_sponsor_lead", "api_track",
+                      "papi.api_my_answer", "papi.api_my_plan",
+                      "papi.api_pair_approve", "papi.api_pair_cancel", "papi.api_pair_claim", "papi.api_pair_join", "papi.api_pair_start",
+                      "papi.api_push_subscribe", "papi.api_push_unsubscribe", "papi.api_push_update",
+                      "papi.api_sync_create", "papi.api_sync_delete", "papi.api_sync_push", "papi.api_sync_revoke",
+                      "papi.task_notify"], writes
+    my_pages = ("my_home", "my_calendar", "my_notes", "my_reminders", "my_ask", "my_settings", "my_sw")
+    assert not [r.rule for r in app_module.app.url_map.iter_rules() if r.rule.startswith("/my/") and r.endpoint not in my_pages]

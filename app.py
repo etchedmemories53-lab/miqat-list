@@ -24,6 +24,9 @@ import apidocs
 import auth
 import cities
 import miqaats
+import personal_api
+import plugins
+import push
 import ratelimit
 import seo
 import sponsors
@@ -48,6 +51,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 auth.init_app(app)
 app.register_blueprint(admin_views.bp)
+app.register_blueprint(personal_api.bp)
 
 
 @app.template_filter("wa_link")
@@ -95,15 +99,19 @@ def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    if request.method == "GET" and (request.path.startswith("/api/v1/") or request.path == "/calendar.ics"):
+    if request.method == "GET" and (request.path.startswith("/api/v1/") or request.path == "/calendar.ics") \
+            and not request.path.startswith(PRIVATE_API_PREFIXES):
         # read-only public data: other sites and apps may call it from the browser (no cookies involved)
         resp.headers.setdefault("Access-Control-Allow-Origin", "*")
     return resp
 
 
+# Personal-feature APIs: never readable from other sites.
+PRIVATE_API_PREFIXES = ("/api/v1/my/", "/api/v1/sync/", "/api/v1/push/")
+
 # Not counted against the per-visitor limit: static files, the health check, and the
 # calendar feed (Google/Outlook fetch every subscriber's feed from a few shared addresses).
-RATE_LIMIT_EXEMPT = ("static", "healthz", "calendar_feed")
+RATE_LIMIT_EXEMPT = ("static", "healthz", "calendar_feed", "papi.task_notify")
 
 
 @app.before_request
@@ -422,6 +430,10 @@ def robots():
         "Disallow: /api/v1/sponsors/",
         "Disallow: /download.csv",
         "Disallow: /my/",
+        "Disallow: /api/v1/my/",
+        "Disallow: /api/v1/sync/",
+        "Disallow: /api/v1/push/",
+        "Disallow: /tasks/",
         "",
         f"Sitemap: {url_for('sitemap', _external=True)}",
         "",
@@ -478,14 +490,30 @@ def calendar_sync():
 
 # ---------------------------------------------------------------- personal pages (/my/)
 # Personal data (events, notes, reminders, chats) lives ONLY in the visitor's browser
-# (IndexedDB, static/personal/db.js). These routes serve the page shell and its code;
-# no route on this server accepts, stores or returns personal data.
+# (IndexedDB, static/personal/db.js). These routes serve the page shell and its code.
+# The optional extras in personal_api.py never see readable personal data: sync
+# stores ciphertext, push stores wake-up times, and the assistant keeps nothing.
 
-@app.get("/my/")
-def my_home():
-    resp = make_response(render_template("my/index.html"))
+MY_PAGES = {  # endpoint -> (path, template, nav label)
+    "my_home": ("/my/", "my/index.html", "Overview"),
+    "my_calendar": ("/my/calendar", "my/calendar.html", "My Calendar"),
+    "my_notes": ("/my/notes", "my/notes.html", "My Notes"),
+    "my_reminders": ("/my/reminders", "my/reminders.html", "Amal Reminders"),
+    "my_ask": ("/my/ask", "my/ask.html", "Ask My Miqats"),
+    "my_settings": ("/my/settings", "my/settings.html", "Settings & Sync"),
+}
+
+
+def _my_page(endpoint: str):
+    _path, template, _label = MY_PAGES[endpoint]
+    resp = make_response(render_template(template, my_pages=MY_PAGES, push_enabled=push.enabled(),
+                                         ai_enabled=ai.enabled()))
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
+
+
+for _ep, (_path, _tpl, _label) in MY_PAGES.items():
+    app.add_url_rule(_path, _ep, (lambda ep: lambda: _my_page(ep))(_ep), methods=["GET"])
 
 
 @app.get("/my/sw.js")
@@ -493,6 +521,7 @@ def my_sw():
     """Offline support for /my/ pages (scope = /my/, so the public pages are unaffected)."""
     resp = send_from_directory(app.static_folder, "personal/sw.js", mimetype="text/javascript", max_age=0)
     resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Service-Worker-Allowed"] = "/my/"
     return resp
 
 
@@ -661,7 +690,47 @@ def api_ask():
         return jsonify({"error": str(e)}), 400
     except ai.ChatUnavailable as e:
         return jsonify({"error": str(e)}), 503
+    result["suggestion"] = _plugin_for(_last_user_text(body.get("messages")) + "\n" + result.get("reply", ""))
     return jsonify(result)
+
+
+# ---------------------------------------------------------------- sponsor plugins (chat suggestion cards)
+
+def _sponsor_logo_url(s: dict) -> str | None:
+    return url_for("static", filename=s["logo"], _external=True) if s.get("logo") else None
+
+
+def _sponsor_page_url(s: dict) -> str:
+    return url_for("sponsor_page", sponsor_id=s["id"], _external=True)
+
+
+def _last_user_text(messages) -> str:
+    for m in reversed(messages or []):
+        if isinstance(m, dict) and m.get("role") == "user":
+            return str(m.get("text") or "")[:1500]
+    return ""
+
+
+def _plugin_for(text: str) -> dict | None:
+    """One Sponsored card for this question + answer, or None. Never breaks the chat."""
+    try:
+        card = plugins.pick(text, _sponsor_logo_url, _sponsor_page_url)
+    except Exception:
+        logging.exception("sponsor plugin pick failed")
+        return None
+    if card:
+        traffic.event(f"plugin_{card['sponsor_id']}")
+    return card
+
+
+@app.get("/api/v1/plugins")
+def api_plugins():
+    """Every active sponsor suggestion and the words that trigger it - public, so apps
+    (and the on-device personal assistant) can match them locally."""
+    resp = jsonify({"topics": {k: label for k, (label, _w) in plugins.TOPICS.items()},
+                    "suggestions": plugins.catalog(_sponsor_logo_url, _sponsor_page_url)})
+    resp.headers["Cache-Control"] = "public, max-age=600"
+    return resp
 
 
 @app.post("/api/v1/sponsors/<sponsor_id>/chat")
@@ -710,7 +779,8 @@ def api_track():
     navigator.sendBeacon so the links themselves stay ordinary links."""
     name = (request.get_data(as_text=True) or "")[:80].strip()
     m = traffic.CLICK_RE.match(name)
-    if (m and sponsors.get(m.group(2))) or traffic.SUB_RE.match(name):
+    p = traffic.PLUGIN_RE.match(name)
+    if (m and sponsors.get(m.group(2))) or (p and sponsors.get(p.group(1))) or traffic.SUB_RE.match(name):
         traffic.event(name)
     return "", 204
 

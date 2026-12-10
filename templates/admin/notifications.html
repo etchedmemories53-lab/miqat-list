@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Notifications — Admin — {{ app_name }}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <h1>Notifications</h1>
+  {% include "admin/_nav.html" %}
+  {% if not enabled %}
+    <p class="flash error">Push notifications aren't configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (and TASK_TOKEN for the
+      reminder worker) - see docs/personal-data.md. Until then, personal reminders still show while a My page is open.</p>
+  {% else %}
+    <p class="muted small">Devices that turned on notifications in <i>My Miqats → Settings</i>. Personal reminders are worked out on each
+      device - the server only knows when to wake it, never what the reminder is.</p>
+    <div class="grid-2">
+      <div class="card"><b>{{ counts.total if counts.total is not none else '?' }}</b><br><span class="muted small">devices with notifications on</span></div>
+      <div class="card"><b>{{ counts.miqaat if counts.miqaat is not none else '?' }}</b><br><span class="muted small">get the evening-before-a-miqaat notice</span></div>
+      <div class="card"><b>{{ counts.announcements if counts.announcements is not none else '?' }}</b><br><span class="muted small">accept announcements</span></div>
+    </div>
+
+    <form method="post" action="{{ url_for('admin.notifications_run') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn ghost small" type="submit">Run the reminder worker now</button>
+      <span class="muted small">Normally Cloud Scheduler runs it every 5 minutes.</span>
+    </form>
+
+    <h2>Send an announcement</h2>
+    <form method="post" class="card" onsubmit="return confirm('Send this to every device that accepts announcements?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Title <input name="title" maxlength="80" required placeholder="e.g. Ashara 1448H timings are up"></label>
+      <label>Message <input name="body" maxlength="240" placeholder="One or two short sentences"></label>
+      <label>Opens <input name="url" value="/" placeholder="/ or https://…"></label>
+      <button class="btn" type="submit">Send</button>
+    </form>
+
+    <h2>Recent announcements</h2>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>When</th><th>Title</th><th class="num">Sent</th><th class="num">Failed</th></tr></thead>
+      <tbody>{% for a in recent %}<tr><td>{{ a.at.strftime('%Y-%m-%d %H:%M') if a.at }}</td><td>{{ a.title }}</td><td class="num">{{ a.sent }}</td><td class="num">{{ a.failed }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">None yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% endif %}
+{% endblock %}

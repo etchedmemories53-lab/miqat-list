@@ -15,6 +15,8 @@ import db
 import mailer
 import media
 import miqaats
+import plugins
+import push
 import sponsors
 from hijri import MONTH_NAMES
 
@@ -65,7 +67,9 @@ def sponsor(sponsor_id: str):
     knowledge = sponsors.list_knowledge(sponsor_id)
     total = sum(k.get("chars", 0) for k in knowledge)
     return render_template("admin/sponsor.html", s=s, knowledge=knowledge, total_chars=total,
-                           warn_chars=sponsors.WARN_TOTAL_CHARS, edit_id=request.args.get("edit"))
+                           warn_chars=sponsors.WARN_TOTAL_CHARS, edit_id=request.args.get("edit"),
+                           suggestions=plugins.for_sponsor(s), suggestion_topics=plugins.TOPICS,
+                           suggestions_default=plugins.uses_defaults(s))
 
 
 @bp.post("/sponsors/<sponsor_id>")
@@ -167,6 +171,30 @@ def product_update(sponsor_id: str, product_id: str):
     return redirect(url_for("admin.sponsor", sponsor_id=sponsor_id) + "#products")
 
 
+@bp.post("/sponsors/<sponsor_id>/suggestions")
+def suggestion_save(sponsor_id: str):
+    """Chat suggestion cards ("plugins"): add / save / remove one, or go back to the built-in set."""
+    if not sponsors.get(sponsor_id, include_inactive=True):
+        abort(404)
+    action = request.form.get("action", "save")
+    try:
+        if action == "delete":
+            plugins.remove(sponsor_id, request.form.get("id", ""))
+            flash("Suggestion removed.")
+        elif action == "reset":
+            plugins.reset(sponsor_id)
+            flash("Back to the built-in suggestions.")
+        else:
+            fields = request.form.to_dict()
+            fields["topics"] = request.form.getlist("topics")
+            fields["active"] = request.form.get("active") == "on"
+            plugins.upsert(sponsor_id, fields)
+            flash("Suggestion saved.")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("admin.sponsor", sponsor_id=sponsor_id) + "#suggestions")
+
+
 # ---------------------------------------------------------------- leads
 
 @bp.get("/leads")
@@ -250,6 +278,38 @@ def miqaat_save(miqaat_id: str | None = None):
         return redirect(request.full_path)
     flash("Saved.")
     return redirect(url_for("admin.miqaat_list", q=fields["title"]))
+
+
+@bp.get("/notifications")
+def notifications():
+    """Push notifications: subscriber counts, recent announcements, send a new one."""
+    return render_template("admin/notifications.html", enabled=push.enabled(), counts=push.subscriber_counts() if push.enabled() else {},
+                           recent=push.recent_announcements() if push.enabled() else [])
+
+
+@bp.post("/notifications/run")
+def notifications_run():
+    """Run the reminder worker once now (what Cloud Scheduler does every few minutes)."""
+    import sync
+
+    stats = push.run_due() if push.enabled() else {"sent": 0, "failed": 0, "removed": 0}
+    purged = sync.purge_expired_pairings()
+    flash(f"Worker ran: {stats['sent']} sent, {stats['failed']} failed, {stats['removed']} expired removed, {purged} old pairing codes cleared.")
+    return redirect(url_for("admin.notifications"))
+
+
+@bp.post("/notifications")
+def notifications_send():
+    if not push.enabled():
+        flash("Push notifications aren't configured (VAPID keys).", "error")
+        return redirect(url_for("admin.notifications"))
+    try:
+        stats = push.announce(request.form.get("title", ""), request.form.get("body", ""), request.form.get("url", "/") or "/")
+        flash(f"Sent to {stats['sent']} device(s)" + (f", {stats['failed']} failed" if stats["failed"] else "")
+              + (f", {stats['removed']} expired removed" if stats["removed"] else "") + ".")
+    except push.PushError as e:
+        flash(str(e), "error")
+    return redirect(url_for("admin.notifications"))
 
 
 @bp.post("/priorities")

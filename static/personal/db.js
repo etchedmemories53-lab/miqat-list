@@ -10,7 +10,7 @@
  * full `stores` definition and, if existing records need changing, an `upgrade(tx)`.
  * Dexie runs each missing step in order when the page opens the database.
  *
- * Exposes window.MMPersonal.
+ * Exposes MMPersonal on window (pages) or self (the service worker).
  */
 (function (global) {
   "use strict";
@@ -36,7 +36,19 @@
         chat_sessions: "id, updated_at",
         chat_messages: "id, session_id, created_at",
         user_preferences: "id, updated_at",          // id = the preference key
-        sync_queue: "++seq, table, record_id",      // filled only once cloud sync is turned on (later phase)
+        sync_queue: "++seq, table, record_id",      // filled only while cloud sync is turned on
+      },
+    },
+    {
+      // v2: device-only bookkeeping (never backed up, exported or synced):
+      //  calendar_cache   - the public Misri month table and sponsor suggestions, for offline use
+      //  notification_log - one row per reminder shown, so nothing is notified twice
+      //  sync_meta        - sync credentials/key ("state") and each record's server revision ("rev:<id>")
+      version: 2,
+      stores: {
+        calendar_cache: "id",
+        notification_log: "id, sent_at",
+        sync_meta: "id",
       },
     },
   ];
@@ -145,11 +157,14 @@
   };
 
   /** New record; returns it (with id and metadata). */
-  Store.prototype.create = function (table, fields) {
+  /** opts.id: a fixed id (UUID form) for records every device must share, e.g. the built-in reminders. */
+  Store.prototype.create = function (table, fields, opts) {
     checkTable(table);
     if (table === "user_preferences") throw PersonalStoreError("table", "Use setPref() for preferences.");
+    var fixed = opts && opts.id;
+    if (fixed && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(fixed)) throw PersonalStoreError("invalid", "Bad record id.");
     var self = this, data = cleanFields(fields), t = now();
-    var rec = Object.assign(data, { id: uuid(), created_at: t, updated_at: t, deleted_at: null, version: 1 });
+    var rec = Object.assign(data, { id: fixed || uuid(), created_at: t, updated_at: t, deleted_at: null, version: 1 });
     return this._run(function (db) {
       return db.transaction("rw", txTables(db, table), function () {
         return db.table(table).add(rec).then(function () { return self._queue(db, table, rec.id, "put"); });
@@ -354,6 +369,87 @@
 
   // ------------------------------------------------------------------ clear + storage
 
+  // ------------------------------------------------------------------ device-only tables
+
+  var LOCAL_TABLES = ["calendar_cache", "notification_log", "sync_meta"];
+
+  Store.prototype.getLocal = function (table, id) {
+    if (LOCAL_TABLES.indexOf(table) < 0) throw PersonalStoreError("table", "Unknown table: " + table);
+    return this._run(function (db) { return db.table(table).get(id).then(function (r) { return r || null; }); });
+  };
+
+  Store.prototype.putLocal = function (table, rec) {
+    if (LOCAL_TABLES.indexOf(table) < 0) throw PersonalStoreError("table", "Unknown table: " + table);
+    return this._run(function (db) { return db.table(table).put(rec); });
+  };
+
+  Store.prototype.deleteLocal = function (table, id) {
+    if (LOCAL_TABLES.indexOf(table) < 0) throw PersonalStoreError("table", "Unknown table: " + table);
+    return this._run(function (db) { return db.table(table).delete(id); });
+  };
+
+  /** Records "id -> true" in notification_log unless already there. Resolves true only the first time. */
+  Store.prototype.claimNotification = function (key, info) {
+    return this._run(function (db) {
+      return db.transaction("rw", db.notification_log, function () {
+        return db.notification_log.get(key).then(function (r) {
+          if (r) return false;
+          return db.notification_log.put(Object.assign({ id: key, sent_at: now() }, info || {})).then(function () { return true; });
+        });
+      });
+    });
+  };
+
+  /** Change fields WITHOUT a new version or a sync entry - for device-only details such as
+   *  a reminder's last-notified time, which would otherwise ping-pong between devices. */
+  Store.prototype.touch = function (table, id, patch) {
+    checkTable(table);
+    var changes = cleanFields(patch);
+    return this._run(function (db) {
+      return db.table(table).get(id).then(function (r) {
+        if (!r) return null;
+        var next = Object.assign({}, r, changes);
+        return db.table(table).put(next).then(function () { return next; });
+      });
+    });
+  };
+
+  /** A record that came from sync: stored as-is (metadata included), not queued again. */
+  Store.prototype.applyRemote = function (table, rec) {
+    checkTable(table);
+    if (!rec || typeof rec !== "object" || !rec.id) return Promise.reject(PersonalStoreError("invalid", "Bad synced record."));
+    return this._run(function (db) { return db.table(table).put(Object.assign({}, rec, { deleted_at: rec.deleted_at || null })); });
+  };
+
+  /** Raw record including soft-deleted ones and metadata (for sync). */
+  Store.prototype.raw = function (table, id) {
+    checkTable(table);
+    return this._run(function (db) { return db.table(table).get(id).then(function (r) { return r || null; }); });
+  };
+
+  /** Pending sync entries, oldest first. */
+  Store.prototype.pendingSync = function () {
+    return this._run(function (db) { return db.sync_queue.orderBy("seq").toArray(); });
+  };
+
+  Store.prototype.clearSyncQueue = function (upToSeq) {
+    return this._run(function (db) { return db.sync_queue.where("seq").belowOrEqual(upToSeq).delete(); });
+  };
+
+  /** Queue every record (used when sync is first turned on, so existing data uploads). */
+  Store.prototype.queueAll = function () {
+    return this._run(function (db) {
+      var t = now();
+      return db.transaction("rw", DATA_TABLES.map(function (n) { return db.table(n); }).concat([db.sync_queue]), function () {
+        return Promise.all(DATA_TABLES.map(function (name) {
+          return db.table(name).toCollection().primaryKeys().then(function (ids) {
+            return db.sync_queue.bulkAdd(ids.map(function (id) { return { table: name, record_id: id, op: "put", queued_at: t }; }));
+          });
+        }));
+      });
+    });
+  };
+
   /** Delete the whole personal database on this device, then start empty. */
   Store.prototype.clearAll = function () {
     var db = this.db;
@@ -385,6 +481,7 @@
     SCHEMA: SCHEMA,
     SCHEMA_VERSION: SCHEMA_VERSION,
     DATA_TABLES: DATA_TABLES.slice(),
+    LOCAL_TABLES: LOCAL_TABLES.slice(),
     BACKUP_FORMAT: BACKUP_FORMAT,
     /** The store for this device's personal data (opened lazily). */
     store: function () {
@@ -399,4 +496,4 @@
     requestPersistence: requestPersistence,
     friendly: friendly,
   };
-})(window);
+})(typeof window !== "undefined" ? window : self);

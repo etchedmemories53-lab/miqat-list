@@ -1,0 +1,117 @@
+{% extends "my/_layout.html" %}
+
+{% block title %}My Calendar — {{ app_name }}{% endblock %}
+{% block description %}Your personal events - saved only on this device.{% endblock %}
+
+{% block my_content %}
+<section class="my-page" data-cal-page>
+  <div class="my-head">
+    <h1>My Calendar</h1>
+    <button type="button" class="btn" data-add-event>+ Add event</button>
+  </div>
+
+  <div class="segmented" role="tablist" aria-label="View">
+    <button type="button" role="tab" data-view="upcoming" aria-selected="true">Upcoming</button>
+    <button type="button" role="tab" data-view="month" aria-selected="false">Month</button>
+    <button type="button" role="tab" data-view="all" aria-selected="false">All &amp; search</button>
+  </div>
+
+  <div data-panel="upcoming">
+    <p class="muted small">The next 12 months, with days remaining. Main miqaats are shown alongside for reference.</p>
+    <ul class="my-list" data-upcoming><li class="muted">Loading…</li></ul>
+  </div>
+
+  <div data-panel="month" hidden>
+    <div class="my-cal-head">
+      <button type="button" class="btn ghost small" data-prev aria-label="Previous month">‹</button>
+      <div class="my-cal-title"><b data-month-title></b><span class="muted small" data-month-misri></span></div>
+      <button type="button" class="btn ghost small" data-next aria-label="Next month">›</button>
+      <button type="button" class="btn ghost small" data-today>Today</button>
+    </div>
+    <div class="my-grid" data-grid role="grid"></div>
+    <div class="my-day" data-day-detail></div>
+  </div>
+
+  <div data-panel="all" hidden>
+    <label class="my-search">Search my events <input type="search" data-search placeholder="Name, description or notes" autocomplete="off"></label>
+    <div class="chips" data-cat-filter></div>
+    <ul class="my-list" data-all></ul>
+  </div>
+</section>
+
+<dialog class="my-dialog" data-event-dialog aria-labelledby="ev-title">
+  <form method="dialog" data-event-form novalidate>
+    <h2 id="ev-title" data-ev-heading>Add event</h2>
+    <label>Title <input name="title" required maxlength="120" placeholder="e.g. Fatema's birthday"></label>
+    <div class="row">
+      <label>Category
+        <select name="category">
+          <option value="birthday">🎂 Birthday</option>
+          <option value="anniversary">💍 Wedding anniversary</option>
+          <option value="waras">🕯️ Waras</option>
+          <option value="family">👪 Family event</option>
+          <option value="religious">🤲 Personal religious occasion</option>
+          <option value="custom">⭐ Custom event</option>
+        </select>
+      </label>
+      <fieldset class="inline-radios"><legend>Calendar</legend>
+        <label><input type="radio" name="calendar_type" value="gregorian" checked> Gregorian</label>
+        <label><input type="radio" name="calendar_type" value="misri"> Misri (Hijri)</label>
+      </fieldset>
+    </div>
+
+    <div data-greg-fields>
+      <label>Date <input type="date" name="date" required></label>
+    </div>
+    <div data-misri-fields hidden>
+      <div class="row">
+        <label>Day <select name="misri_day">{% for d in range(1, 31) %}<option>{{ d }}</option>{% endfor %}</select></label>
+        <label>Misri month <select name="misri_month">{% for n in ["Moharram al-Haraam","Safar al-Muzaffar","Rabi al-Awwal","Rabi al-Aakhar","Jumada al-Ula","Jumada al-Ukhra","Rajab al-Asab","Shabaan al-Karim","Ramadaan al-Moazzam","Shawwal al-Mukarram","Zilqadah al-Haraam","Zilhaj al-Haraam"] %}<option value="{{ loop.index0 }}">{{ n }}</option>{% endfor %}</select></label>
+        <label>Year (H) <input type="number" name="misri_year" min="1300" max="1600" required></label>
+      </div>
+      <p class="muted small">Or pick the Gregorian date it fell on: <input type="date" data-greg-to-misri aria-label="Gregorian date to convert"></p>
+      <p class="muted small" data-misri-preview></p>
+    </div>
+
+    <div class="row">
+      <label>Repeats
+        <select name="freq">
+          <option value="yearly">Every year</option>
+          <option value="monthly">Every month</option>
+          <option value="weekly">Every week</option>
+          <option value="none">One time</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <label data-custom-rec hidden>Every <span class="inline-pair"><input type="number" name="interval" min="1" max="100" value="2" aria-label="How many">
+        <select name="unit" aria-label="Unit"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></span></label>
+      <label>Until (optional) <input type="date" name="until"></label>
+    </div>
+
+    <fieldset class="reminder-pick"><legend>Remind me</legend>
+      <label><input type="checkbox" name="remind" data-remind> Notify me</label>
+      <span data-remind-opts>
+        <label><input type="checkbox" name="before" value="0" checked> on the day</label>
+        <label><input type="checkbox" name="before" value="1"> 1 day before</label>
+        <label><input type="checkbox" name="before" value="2"> 2 days before</label>
+        <label><input type="checkbox" name="before" value="7"> 1 week before</label>
+        <label>at <input type="time" name="remind_time" value="09:00"></label>
+      </span>
+    </fieldset>
+
+    <label>Description <textarea name="description" maxlength="2000" rows="2"></textarea></label>
+    <label>Notes (optional) <textarea name="notes" maxlength="5000" rows="2"></textarea></label>
+
+    <p class="flash error" data-form-error hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" value="save" data-save>Save</button>
+      <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn danger" type="button" data-delete hidden>Delete</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block my_scripts %}
+<script src="{{ url_for('static', filename='personal/calendar.js') }}"></script>
+{% endblock %}

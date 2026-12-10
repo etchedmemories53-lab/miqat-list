@@ -60,10 +60,10 @@
 
   <h2>Sponsors</h2>
   <div class="table-wrap"><table class="data">
-    <thead><tr><th>Sponsor</th><th class="num">Page views</th><th class="num">Chat messages</th><th class="num">Website</th><th class="num">WhatsApp</th><th class="num">Email</th><th class="num">Product</th><th class="num">Leads</th></tr></thead>
-    <tbody>{% for s in t.sponsors %}<tr><td>{{ s.name }}</td><td class="num">{{ s.page_views }}</td><td class="num">{{ s.chats }}</td><td class="num">{{ s.website }}</td><td class="num">{{ s.whatsapp }}</td><td class="num">{{ s.email }}</td><td class="num">{{ s.products }}</td><td class="num">{{ s.leads }}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>Sponsor</th><th class="num">Page views</th><th class="num">Chat messages</th><th class="num">Website</th><th class="num">WhatsApp</th><th class="num">Email</th><th class="num">Product</th><th class="num">Chat cards shown</th><th class="num">Chat card clicks</th><th class="num">Leads</th></tr></thead>
+    <tbody>{% for s in t.sponsors %}<tr><td>{{ s.name }}</td><td class="num">{{ s.page_views }}</td><td class="num">{{ s.chats }}</td><td class="num">{{ s.website }}</td><td class="num">{{ s.whatsapp }}</td><td class="num">{{ s.email }}</td><td class="num">{{ s.products }}</td><td class="num">{{ s.plugin_shown }}</td><td class="num">{{ s.plugin_clicks }}</td><td class="num">{{ s.leads }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="muted small">Website / WhatsApp / Email / Product are clicks on those buttons in this app.</p>
+  <p class="muted small">Website / WhatsApp / Email / Product are clicks on those buttons in this app. Chat cards are the small Sponsored suggestions under an Ask answer (set them on each sponsor's admin page).</p>
 
   <h2>Calendar subscriptions</h2>
   <p class="muted small">Taps on <b>Add to my calendar</b> in this period, and the calendar apps that fetch the miqat feed. About <b>{{ t.feed_sources_total }}</b> calendar app{{ "" if t.feed_sources_total == 1 else "s" }} checked in over the last 2 days. Google fetches once for many people from its own servers, so its real number of subscribers is higher.</p>

@@ -1,0 +1,127 @@
+{% extends "my/_layout.html" %}
+
+{% block title %}Settings & Sync — {{ app_name }}{% endblock %}
+{% block description %}Sync across devices, notifications and AI settings for your personal data.{% endblock %}
+
+{% block my_content %}
+<section class="my-page seo-page" data-settings-page data-ai-available="{{ '1' if ai_enabled else '0' }}" data-push-available="{{ '1' if push_enabled else '0' }}">
+  <h1>Settings &amp; Sync</h1>
+
+  <h2 id="sync">☁️ Sync across devices</h2>
+  <div class="card" data-sync-card>
+    <p class="small">Optional. Keeps your events, notes, reminders and chats the same on your phone, tablet and computer -
+      <b>without an account</b>. Everything is <b>encrypted on this device before it is uploaded</b> (AES-256); the key never leaves your devices,
+      so we can't read your data. You can disconnect a device or delete the cloud copy at any time.</p>
+
+    <div data-sync-off>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-sync-enable>Turn on sync on this device</button>
+        <button type="button" class="btn ghost" data-sync-join-open>Connect to my other device</button>
+      </div>
+      <p class="muted small">Already syncing on another phone or computer? Choose <b>Connect to my other device</b>, then on that device open
+        Settings → <i>Add a device</i> and scan its QR code or type its code here.</p>
+    </div>
+
+    <div data-sync-on hidden>
+      <div class="my-status">
+        <div class="my-row"><span>Status</span><b class="ok">On · encrypted</b></div>
+        <div class="my-row"><span>This device</span><b data-sync-device></b></div>
+        <div class="my-row"><span>Last synchronised</span><b data-sync-last>–</b><button type="button" class="btn ghost small" data-sync-now>Sync now</button></div>
+        <div class="my-row"><span>Changes waiting to upload</span><b data-sync-pending>0</b></div>
+        <div class="my-row"><span>Edit conflicts resolved</span><b data-sync-conflicts>0</b><span class="muted small">(the newer edit is kept)</span></div>
+      </div>
+      <h3>Connected devices</h3>
+      <ul class="my-list" data-devices><li class="muted">Loading…</li></ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-pair-start>Add a device</button>
+        <button type="button" class="btn ghost" data-sync-off-btn>Stop syncing on this device</button>
+        <button type="button" class="btn danger" data-sync-delete>Delete the cloud copy</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="my-dialog" data-pair-dialog aria-labelledby="pair-heading">
+    <h2 id="pair-heading">Add a device</h2>
+    <div data-pair-step="code">
+      <p class="small">On your other phone or computer, open <b>{{ request.host }}/my/settings</b> → <i>Connect to my other device</i>, then scan this code or type it in.</p>
+      <div class="qr" data-qr aria-label="Pairing QR code"></div>
+      <p class="pair-code" data-pair-code>…</p>
+      <p class="muted small">Single use · expires in <b data-pair-expiry>10:00</b></p>
+    </div>
+    <div data-pair-step="approve" hidden>
+      <p><b data-joiner-name></b> wants to connect.</p>
+      <p class="small">Check that this number matches the one on that device:</p>
+      <p class="pair-code" data-joiner-fp></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-pair-approve>Numbers match - connect</button>
+        <button type="button" class="btn ghost" data-pair-reject>Don't connect</button>
+      </div>
+    </div>
+    <p class="flash" data-pair-msg hidden></p>
+    <div class="dialog-actions"><button type="button" class="btn ghost" data-pair-close>Close</button></div>
+  </dialog>
+
+  <dialog class="my-dialog" data-join-dialog aria-labelledby="join-heading">
+    <h2 id="join-heading">Connect to my other device</h2>
+    <form data-join-form>
+      <p class="small">On the device that's already syncing, open Settings → <i>Add a device</i>. Scan its QR code with this device's camera, or type the code:</p>
+      <label>Pairing code <input name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="ABCD-EFGH" class="pair-input"></label>
+      <label>Name for this device <input name="device_name" maxlength="60"></label>
+      <div class="dialog-actions"><button class="btn" type="submit">Connect</button></div>
+    </form>
+    <div data-join-wait hidden>
+      <p class="small">On your other device, check that it shows this number, then tap <b>connect</b>:</p>
+      <p class="pair-code" data-join-fp></p>
+      <p class="muted small">Waiting for approval…</p>
+    </div>
+    <p class="flash" data-join-msg hidden></p>
+    <div class="dialog-actions"><button type="button" class="btn ghost" data-join-close>Close</button></div>
+  </dialog>
+
+  <h2 id="notifications">🔔 Notifications</h2>
+  <div class="card">
+    <p class="small" data-perm-line>Checking…</p>
+    <fieldset class="stack" data-push-fields>
+      <legend class="sr-only">What to be notified about</legend>
+      <label><input type="checkbox" data-topic="reminders" checked> My Amal reminders and event reminders, even when the app is closed</label>
+      <label><input type="checkbox" data-topic="miqaat"> The evening before a main miqaat</label>
+      <label><input type="checkbox" data-topic="announcements"> Occasional announcements from Mumineen Miqats</label>
+    </fieldset>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-push-enable>Turn on notifications</button>
+      <button type="button" class="btn ghost" data-push-disable hidden>Turn off notifications</button>
+    </div>
+    <details class="small muted">
+      <summary>How notifications work (and their limits)</summary>
+      <ul>
+        <li>While any <i>My</i> page is open, due reminders always show.</li>
+        <li>When the app is closed, our server wakes this device at the right times. It is only told <b>when</b> - never what the reminder is;
+          the text is read from this device when the notification appears.</li>
+        <li>iPhone/iPad: works only after <b>Share → Add to Home Screen</b> (iOS 16.4 or later), opened from that icon.</li>
+        <li>Browsers and phones may delay or bundle notifications to save battery, and turning off notifications in the browser or phone settings stops them.</li>
+        <li>Notifications are tied to this browser on this device. Set them up on each device you want them on.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2 id="ai">✨ Ask My Miqats and AI</h2>
+  <div class="card">
+    {% if ai_enabled %}
+    <label class="switch-line"><input type="checkbox" data-ai-toggle> Let Ask My Miqats use AI (Google Gemini)</label>
+    <p class="small muted">Off (default): answers are worked out on this device and nothing is sent. On: when <b>you</b> ask a question, the question -
+      and only the few events, notes or reminders that match it (never your whole data) - are sent to Google Gemini to write the answer.
+      We don't store them; Google processes them under its API terms. You can turn this off at any time.</p>
+    {% else %}
+    <p class="small muted">The AI assistant isn't switched on for this site, so Ask My Miqats answers everything on this device.</p>
+    {% endif %}
+  </div>
+
+  <h2>💾 My data</h2>
+  <p class="small"><a href="{{ url_for('my_home') }}#backup">Backup, restore or delete everything on this device</a>.</p>
+</section>
+{% endblock %}
+
+{% block my_scripts %}
+<script src="{{ url_for('static', filename='vendor/qrcode-generator-2.0.4.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/settings.js') }}"></script>
+{% endblock %}

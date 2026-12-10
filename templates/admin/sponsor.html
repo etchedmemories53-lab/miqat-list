@@ -110,6 +110,43 @@
     <button class="btn" type="submit">Add product</button>
   </form>
 
+  <h2 id="suggestions">Chat suggestions</h2>
+  <p class="muted small">A small card marked <b>Sponsored</b> under an answer in <i>Ask about Miqat</i> (and in the personal assistant) when the
+    question or answer is about one of the topics you tick. At most one card per answer; sponsors that match take turns.
+    The AI never writes these - the answer stays factual.
+    {% if suggestions_default %}These are the built-in suggestions; saving any of them makes the whole list yours to edit.{% endif %}</p>
+  {% macro suggestion_form(g, new=False) %}
+    <form method="post" action="{{ url_for('admin.suggestion_save', sponsor_id=s.id) }}" class="card suggestion-edit">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if not new %}<input type="hidden" name="id" value="{{ g.id }}">{% else %}<h3>Add a suggestion</h3>{% endif %}
+      <label>Message <input type="text" name="message" value="{{ g.message or '' }}" maxlength="200" required
+        placeholder="e.g. Nikah, walima and reception cards, printed locally. Free quote."></label>
+      <fieldset class="topic-picks"><legend>Show when the chat is about</legend>
+        {% for key, (label, words) in suggestion_topics.items() %}
+          <label title="{{ words|join(', ') }}"><input type="checkbox" name="topics" value="{{ key }}" {{ 'checked' if key in (g.topics or []) }}> {{ label }}</label>
+        {% endfor %}
+      </fieldset>
+      <div class="row">
+        <label>Extra words <small class="muted">(comma separated)</small> <input type="text" name="keywords" value="{{ g.keywords or '' }}" placeholder="e.g. sehra, kurta"></label>
+        <label>Button text <input type="text" name="cta" value="{{ g.cta or '' }}" maxlength="40" placeholder="Learn more"></label>
+        <label>Link <small class="muted">(empty = the sponsor page here)</small> <input type="text" name="url" value="{{ g.url or '' }}" placeholder="https://…"></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" {{ 'checked' if new or g.active }}> On</label>
+      <div class="sponsor-actions">
+        <button class="btn" type="submit" name="action" value="save">{{ 'Add suggestion' if new else 'Save' }}</button>
+        {% if not new %}<button class="btn danger" type="submit" name="action" value="delete" formnovalidate onclick="return confirm('Remove this suggestion?')">Remove</button>{% endif %}
+      </div>
+    </form>
+  {% endmacro %}
+  {% for g in suggestions %}{{ suggestion_form(g) }}{% endfor %}
+  {{ suggestion_form({}, True) }}
+  {% if not suggestions_default %}
+  <form method="post" action="{{ url_for('admin.suggestion_save', sponsor_id=s.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn ghost small" type="submit" name="action" value="reset" onclick="return confirm('Replace these with the built-in suggestions?')">Use the built-in suggestions instead</button>
+  </form>
+  {% endif %}
+
   <h2>Details</h2>
   <form method="post" action="{{ url_for('admin.sponsor_save', sponsor_id=s.id) }}" class="card">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

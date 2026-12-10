@@ -9,3 +9,4 @@ google-genai>=1.40
 pypdf>=5.0
 Pillow>=11.0
 google-cloud-storage>=2.18
+pywebpush>=2.0

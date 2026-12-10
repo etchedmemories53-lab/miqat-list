@@ -1,0 +1,40 @@
+{% extends "my/_layout.html" %}
+
+{% block title %}Ask My Miqats — {{ app_name }}{% endblock %}
+{% block description %}Ask about your own events, notes and reminders, and the miqaat calendar.{% endblock %}
+
+{% block my_content %}
+<section class="my-page" data-ask-page data-ai-available="{{ '1' if ai_enabled else '0' }}">
+  <h1>Ask My Miqats</h1>
+  <div class="card ai-mode" data-ai-mode>
+    <p class="small" data-ai-mode-text>…</p>
+  </div>
+
+  <div class="chat">
+    <div class="chat-log" data-ask-log aria-live="polite">
+      <div class="msg assistant">Ask me about your events, notes and Amal reminders - or the miqaat calendar. I can also add events and change reminders for you (you confirm first).</div>
+    </div>
+    <div class="suggestions" data-ask-suggestions>
+      <button type="button">When is my next anniversary?</button>
+      <button type="button">What events do I have this month?</button>
+      <button type="button">Show my family birthdays</button>
+      <button type="button">What did I write about Ashara?</button>
+      <button type="button">When is my next Sadaqa reminder?</button>
+      <button type="button">When is the next Miqaat?</button>
+      <button type="button">Add my wedding anniversary on March 15 every year</button>
+      <button type="button">Change my Friday reminder to 8 PM</button>
+    </div>
+    <form class="chat-form" data-ask-form>
+      <textarea name="q" placeholder="Ask about your events, notes or reminders…" rows="1" maxlength="600" required aria-label="Your question"></textarea>
+      <button class="btn" type="submit">Ask</button>
+    </form>
+    <p class="muted small"><a href="#" data-ask-reset>Start a new conversation</a> · Chats are saved on this device only.</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block my_scripts %}
+<script src="{{ url_for('static', filename='plugins.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/assistant.js') }}"></script>
+<script src="{{ url_for('static', filename='personal/ask.js') }}"></script>
+{% endblock %}

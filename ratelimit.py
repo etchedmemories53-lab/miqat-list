@@ -40,14 +40,14 @@ def _bump(tx, ref, limit: int, expires: datetime) -> bool:
     return True
 
 
-def allow(kind: str, ip: str) -> tuple[bool, str]:
+def allow(kind: str, ip: str, per_hour: int | None = None) -> tuple[bool, str]:
     """(allowed, message). Counts this call if allowed."""
     now = datetime.now(timezone.utc)
     col = db.client().collection(db.RATE_LIMITS)
     day_ref = col.document(f"all_{now:%Y%m%d}")
     hour_ref = col.document(f"{kind}_{_hash(ip)}_{now:%Y%m%d%H}")
     try:
-        if not _bump(db.client().transaction(), hour_ref, PER_HOUR, now + timedelta(hours=2)):
+        if not _bump(db.client().transaction(), hour_ref, per_hour or PER_HOUR, now + timedelta(hours=2)):
             return False, "You've asked a lot of questions this hour. Please try again a bit later."
         if not _bump(db.client().transaction(), day_ref, PER_DAY_GLOBAL, now + timedelta(days=2)):
             return False, "The assistant is very busy today. Please try again tomorrow."

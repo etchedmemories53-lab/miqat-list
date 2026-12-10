@@ -20,14 +20,6 @@ BASE = os.environ.get("BASE_URL", "http://localhost:8081")
 MARKER = "secret-marker-7f3a9c"  # must never appear in any request to the server
 
 
-@pytest.fixture(scope="session")
-def browser():
-    with sync_api.sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
-
-
 @pytest.fixture()
 def ctx(browser):
     c = browser.new_context(accept_downloads=True)
@@ -74,13 +66,14 @@ def test_crud_metadata_and_soft_delete(page):
 
 
 def test_every_table_and_preferences(page):
+    before = js(page, "return await S.counts();")  # reminders starts with the built-in Amal reminders
     for t in ("personal_events", "personal_notes", "reminders", "chat_sessions", "chat_messages"):
         js(page, "await S.create(arg, {title: 't'});", t)
     js(page, "await S.setPref('theme', 'dark'); await S.setPref('theme', 'light');")
     assert js(page, "return await S.getPref('theme');") == "light"
     assert js(page, "return await S.getPref('missing', 'fallback');") == "fallback"
     counts = js(page, "return await S.counts();")
-    assert all(counts[t]["active"] == 1 for t in counts)
+    assert all(counts[t]["active"] == before[t]["active"] + 1 for t in counts)
 
 
 def test_data_survives_reload_and_new_tab(ctx, page):
@@ -97,24 +90,25 @@ def test_data_survives_reload_and_new_tab(ctx, page):
 def test_backup_restore_merge_replace_and_validation(page):
     a = js(page, "return await S.create('personal_notes', {title: 'A'});")
     backup = js(page, "return await S.exportBackup();")
-    assert backup["format"] == "mumineen-miqats-personal-backup" and backup["schema_version"] == 1
+    extra = sum(len(v) for k, v in backup["tables"].items() if k != "personal_notes")  # e.g. the built-in reminders
+    assert backup["format"] == "mumineen-miqats-personal-backup" and backup["schema_version"] == js(page, "return MMPersonal.SCHEMA_VERSION;")
     assert "sync_queue" not in backup["tables"] and backup["tables"]["personal_notes"][0]["title"] == "A"
 
     # merge: local newer copy is kept, missing records are added
     js(page, "await S.update('personal_notes', arg, {title: 'A2'});", a["id"])
     js(page, "await S.create('personal_notes', {title: 'B'});")
     stats = js(page, "return await S.importBackup(arg);", backup)
-    assert stats == {"added": 0, "updated": 0, "kept": 1}
+    assert stats == {"added": 0, "updated": 0, "kept": 1 + extra}
     assert js(page, "return (await S.get('personal_notes', arg)).title;", a["id"]) == "A2"
 
     # replace: device becomes exactly the backup
     stats = js(page, "return await S.importBackup(arg, {mode: 'replace'});", backup)
     titles = js(page, "return (await S.list('personal_notes')).map(n => n.title);")
-    assert titles == ["A"] and stats["added"] == 1
+    assert titles == ["A"] and stats["added"] == 1 + extra
 
     # merge after clearing brings everything back
     js(page, "await S.clearAll();")
-    assert js(page, "return (await S.importBackup(arg)).added;", backup) == 1
+    assert js(page, "return (await S.importBackup(arg)).added;", backup) == 1 + extra
 
     for broken, why in [({"format": "nope"}, "unknown file format"),
                         ({**backup, "schema_version": 99}, "newer version"),
@@ -157,15 +151,16 @@ def test_schema_migration_keeps_and_upgrades_data(page):
       const v1 = P.openStore(name, P.SCHEMA);
       const n = await v1.create('personal_notes', {title: 'old'});
       v1.db.close();
-      const v2schema = P.SCHEMA.concat([{version: 2,
-        stores: Object.assign({}, P.SCHEMA[0].stores, {personal_notes: 'id, *tags, updated_at, pinned'}),
+      const last = P.SCHEMA[P.SCHEMA.length - 1];
+      const v2schema = P.SCHEMA.concat([{version: last.version + 1,
+        stores: Object.assign({}, last.stores, {personal_notes: 'id, *tags, updated_at, pinned'}),
         upgrade: tx => tx.table('personal_notes').toCollection().modify(r => { r.pinned = 0; })}]);
       const v2 = P.openStore(name, v2schema);
       const got = await v2.get('personal_notes', n.id);
       const viaIndex = await v2.db.personal_notes.where('pinned').equals(0).count();
       const ver = v2.db.verno;
       await v2.db.delete();
-      return {title: got.title, pinned: got.pinned, viaIndex, ver};
+      return {title: got.title, pinned: got.pinned, viaIndex, ver: ver - P.SCHEMA_VERSION + 1};
     }""")
     assert out == {"title": "old", "pinned": 0, "viaIndex": 1, "ver": 2}
 

@@ -24,6 +24,14 @@ services:
       DEV_LOGIN_EMAIL: ${DEV_LOGIN_EMAIL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      # Push notifications (optional): local-only keys in .env - see docs/personal-data.md
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      TASK_TOKEN: ${TASK_TOKEN:-}
+      # Looser limits locally so the browser tests can create many sync profiles / pairings
+      SYNC_PROFILES_PER_HOUR: ${SYNC_PROFILES_PER_HOUR:-1000}
+      PAIR_JOINS_PER_HOUR: ${PAIR_JOINS_PER_HOUR:-1000}
+      RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-120}
     depends_on:
       - firestore-emulator
 

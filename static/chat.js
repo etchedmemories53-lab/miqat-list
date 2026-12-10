@@ -43,6 +43,18 @@
       return div;
     }
 
+    // A Sponsored card under the answer, picked by the server from the topic (never by the AI).
+    // The same card isn't repeated on back-to-back answers.
+    var lastCard = null;
+    function showSuggestion(sug) {
+      if (!sug || !window.MMPlugins || sug.suggestion_id === lastCard) return;
+      var node = window.MMPlugins.card(sug);
+      if (!node) return;
+      lastCard = sug.suggestion_id;
+      log.appendChild(node);
+      node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
     function ask(text) {
       text = text.trim();
       if (!text || busy) return;
@@ -73,6 +85,7 @@
           history.push({ role: "assistant", text: res.body.reply });
           save();
           bubble("assistant", res.body.reply);
+          showSuggestion(res.body.suggestion);
         })
         .catch(function () {
           typing.remove();
