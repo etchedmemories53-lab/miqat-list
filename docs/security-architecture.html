@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Planner security architecture</title>
+<meta name="claude:search" content="An architecture diagram of how the My Planner personal features of the Mumineen Miqats site keep data private. It shows devices, the Cloud Run server, Firestore, Secret Manager and outside services as trust zones, with every data flow labelled as encrypted, public or opt-in. Also includes a device pairing sequence diagram, a who-can-read-what table and the server's protections.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* VOICE work: a technical reference for the site owner, calm and exact
+   IDEA the site's own brand sheet: green band, gold rule, Cinzel titles, like a printed spec card
+   PICTURE trust-zone map: devices, our server, outside services, every arrow saying what crosses
+   COLOUR brand green #063d33 ground band, gold #c99a2e for encrypted paths, brick for opt-in plain text
+   TYPE Cinzel for titles (the logo's lettering) + Source Sans 3
+   LAYOUT band title + conclusion, full-width diagram, then table, sequence, two columns, lists; phone stacks */
+:root{color-scheme:light dark;
+--bg:light-dark(#f8f5ec,#08130f);--panel:light-dark(#ffffff,#0f1f1a);--zone:light-dark(#efe9da,#0c1a15);--zone2:light-dark(#e3ece8,#0e231c);
+--ink:light-dark(#10302a,#eee8d6);--muted:light-dark(#5b6b65,#9fb1a9);--line:light-dark(#d8cfb9,#26402f);
+--green:#063d33;--gold:light-dark(#b8891f,#dcae3f);--goldsoft:light-dark(#f6ecd0,#2b2814);--brick:light-dark(#b4462b,#f2866b);
+--sans:"Source Sans 3",system-ui,sans-serif;--serif:"Cinzel",Georgia,serif}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--green);color:#f3ecd9;border-bottom:3px solid #e2c06b}
+header h1{font:700 clamp(30px,4.4vw,48px)/1.08 var(--serif);letter-spacing:-.01em;margin:0 0 14px;color:#fff;text-wrap:balance}
+header p{margin:0;max-width:68ch;font-size:18px;color:#e6dfca}
+header b{color:#e2c06b;font-weight:600}
+h2{font:700 clamp(22px,2.6vw,30px)/1.15 var(--serif);margin:0 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{color:var(--muted);margin-bottom:18px}
+figure{margin:0}
+figcaption{color:var(--muted);font-size:15px;margin-top:10px;max-width:80ch}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.diagram{display:block;width:100%;height:auto;min-width:760px}
+.seq{min-width:640px}
+svg text{font-family:var(--sans);fill:var(--ink)}
+svg .zt{font:700 15px var(--serif);letter-spacing:.02em}
+svg .t{font-size:14.5px;font-weight:700}
+svg .s{font-size:12.5px;fill:var(--muted)}
+svg .l{font-size:12px;font-weight:600}
+svg .z{fill:var(--zone);stroke:var(--line);stroke-width:1.2}
+svg .zs{fill:var(--zone2);stroke:var(--line);stroke-width:1.2}
+svg .bx{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
+svg .row{fill:var(--zone);stroke:none}
+svg .enc{stroke:var(--gold);stroke-width:3;fill:none}
+svg .pub{stroke:var(--muted);stroke-width:1.6;fill:none}
+svg .opt{stroke:var(--brick);stroke-width:2.2;fill:none;stroke-dasharray:7 5}
+svg .life{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 5}
+svg .note{fill:var(--goldsoft);stroke:var(--gold);stroke-width:1}
+svg .mg{fill:var(--gold)}
+svg .mm{fill:var(--muted)}
+svg .mr{fill:var(--brick)}
+svg .lt{paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+section+section{border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--muted);font-weight:600;background:var(--zone)}
+td:first-child{font-weight:600}
+.yes{color:var(--brick);font-weight:600}
+.no{color:var(--ink)}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.t-enc{background:var(--goldsoft);color:var(--ink);border:1px solid var(--gold)}
+.t-opt{color:var(--brick);border:1px solid var(--brick)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.steps{margin:0;padding-left:22px}
+.steps li{margin-bottom:8px}
+.routes{display:grid;gap:12px;margin-top:6px}
+.route{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.route b{display:block;margin-bottom:2px}
+.route span{color:var(--muted);font-size:15.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));gap:12px 28px;list-style:none;padding:0;margin:8px 0 0}
+.grid li{padding:10px 0;border-top:1px solid var(--line)}
+.grid b{display:block}
+.grid span{color:var(--muted);font-size:15.5px}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){body{font-size:16px}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding:10px 8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;color:var(--muted);text-align:left}}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>How My Planner keeps personal data private</h1>
+  <p>Events, notes, reminders and chats are <b>readable only on the visitor's own devices</b>. Our server stores encrypted blobs, reminder <i>times</i> and hashes, and holds no key that opens them. The one exception is the assistant's AI mode, which each person turns on themselves, on each device.</p>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <figure>
+    <div class="scroll">
+    <svg class="diagram" viewBox="0 0 1160 670" role="img" aria-label="Trust zones: personal data and the sync key stay on the devices; the server and its database only receive encrypted data, public requests and reminder times; Gemini receives text only when AI is on; push services carry an empty wake-up.">
+      <defs>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mg"/></marker>
+        <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mm"/></marker>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mr"/></marker>
+      </defs>
+
+      <!-- zones -->
+      <text class="zt" x="16" y="36">Your devices</text>
+      <rect class="zs" x="16" y="50" width="300" height="562" rx="14"/>
+      <text class="zt" x="430" y="36">Our server · Google Cloud</text>
+      <rect class="z" x="430" y="50" width="330" height="562" rx="14"/>
+      <text class="zt" x="874" y="36">Outside services</text>
+      <rect class="z" x="874" y="50" width="270" height="562" rx="14"/>
+
+      <!-- device A -->
+      <rect class="bx" x="36" y="80" width="260" height="220" rx="10"/>
+      <text class="t" x="52" y="106">Phone · device A</text>
+      <rect class="row" x="52" y="118" width="228" height="52" rx="6"/>
+      <text class="t" x="64" y="140">Your data (IndexedDB)</text>
+      <text class="s" x="64" y="159">events · notes · reminders · chats</text>
+      <rect class="row" x="52" y="178" width="228" height="52" rx="6"/>
+      <circle cx="268" cy="192" r="5" class="mg"/>
+      <text class="t" x="64" y="200">Sync key · AES-256</text>
+      <text class="s" x="64" y="219">never leaves your devices unlocked</text>
+      <rect class="row" x="52" y="238" width="228" height="50" rx="6"/>
+      <text class="t" x="64" y="260">Service worker</text>
+      <text class="s" x="64" y="278">shows reminders from local data</text>
+
+      <!-- pairing link -->
+      <line class="enc" x1="166" y1="300" x2="166" y2="380" stroke-dasharray="6 5"/>
+      <text class="s" x="178" y="334">QR code + the same</text>
+      <text class="s" x="178" y="350">6-digit number on both</text>
+
+      <!-- device B -->
+      <rect class="bx" x="36" y="380" width="260" height="150" rx="10"/>
+      <text class="t" x="52" y="406">Laptop · device B</text>
+      <rect class="row" x="52" y="418" width="228" height="48" rx="6"/>
+      <text class="t" x="64" y="439">Your data (IndexedDB)</text>
+      <text class="s" x="64" y="457">a synced copy</text>
+      <rect class="row" x="52" y="474" width="228" height="46" rx="6"/>
+      <circle cx="268" cy="488" r="5" class="mg"/>
+      <text class="t" x="64" y="494">Same sync key</text>
+      <text class="s" x="64" y="511">received while pairing</text>
+
+      <!-- server: Cloud Run -->
+      <rect class="bx" x="450" y="80" width="290" height="220" rx="10"/>
+      <text class="t" x="466" y="106">Cloud Run app</text>
+      <text class="s" x="466" y="134">Accepts encrypted records only</text>
+      <text class="s" x="466" y="160">Device tokens stored as hashes</text>
+      <text class="s" x="466" y="186">No CORS · no-store · noindex</text>
+      <text class="s" x="466" y="212">Rate limits per visitor</text>
+      <text class="s" x="466" y="238">Admin: Google sign-in + allow-list</text>
+      <text class="s" x="466" y="264">Holds no key to personal data</text>
+      <line class="pub" x1="595" y1="302" x2="595" y2="326" marker-start="url(#am)" marker-end="url(#am)"/>
+
+      <!-- Firestore -->
+      <rect class="bx" x="450" y="330" width="290" height="170" rx="10"/>
+      <text class="t" x="466" y="356">Firestore · its own database</text>
+      <text class="s" x="466" y="382">Sync: encrypted blobs only</text>
+      <text class="s" x="466" y="406">Pairing: hashes + a locked key</text>
+      <text class="s" x="466" y="430">Push: address + reminder times</text>
+      <text class="s" x="466" y="454">Visits: hashed IP, auto-deleted</text>
+      <text class="s" x="466" y="478">No titles, notes or dates</text>
+
+      <!-- Secret Manager -->
+      <rect class="bx" x="450" y="520" width="290" height="74" rx="10"/>
+      <text class="t" x="466" y="546">Secret Manager</text>
+      <text class="s" x="466" y="566">push key · task token · AI key</text>
+      <text class="s" x="466" y="584">readable by the app's account only</text>
+
+      <!-- outside -->
+      <rect class="bx" x="892" y="80" width="234" height="70" rx="10"/>
+      <text class="t" x="908" y="106">Cloud Scheduler</text>
+      <text class="s" x="908" y="128">calls the app every 5 minutes</text>
+      <rect class="bx" x="892" y="165" width="234" height="70" rx="10"/>
+      <text class="t" x="908" y="191">Google Gemini</text>
+      <text class="s" x="908" y="213">used only if AI is turned on</text>
+      <rect class="bx" x="892" y="250" width="234" height="70" rx="10"/>
+      <text class="t" x="908" y="276">Push services</text>
+      <text class="s" x="908" y="298">Google · Apple · Mozilla</text>
+
+      <!-- legend -->
+      <text class="t" x="900" y="372">Lines</text>
+      <line class="enc" x1="900" y1="396" x2="940" y2="396"/><text class="s" x="950" y="400">encrypted: we can't read it</text>
+      <line class="pub" x1="900" y1="426" x2="940" y2="426"/><text class="s" x="950" y="430">public data or times only</text>
+      <line class="opt" x1="900" y1="456" x2="940" y2="456"/><text class="s" x="950" y="460">readable text, AI on only</text>
+
+      <!-- device A <-> server -->
+      <line class="enc" x1="298" y1="118" x2="446" y2="118" marker-end="url(#ag)"/>
+      <text class="l lt" x="373" y="110" text-anchor="middle">encrypted data</text>
+      <line class="pub" x1="448" y1="168" x2="300" y2="168" marker-end="url(#am)"/>
+      <text class="l lt" x="373" y="160" text-anchor="middle">public calendar</text>
+      <line class="pub" x1="298" y1="218" x2="446" y2="218" marker-end="url(#am)"/>
+      <text class="l lt" x="373" y="210" text-anchor="middle">reminder times only</text>
+      <line class="opt" x1="298" y1="268" x2="446" y2="268" marker-end="url(#ar)"/>
+      <text class="l lt" x="373" y="260" text-anchor="middle">AI on: question + notes</text>
+
+      <!-- device B <-> Firestore (via the app) -->
+      <line class="enc" x1="300" y1="430" x2="446" y2="430" marker-start="url(#ag)" marker-end="url(#ag)"/>
+      <text class="l lt" x="373" y="422" text-anchor="middle">pairing: locked key</text>
+      <line class="enc" x1="448" y1="490" x2="300" y2="490" marker-end="url(#ag)"/>
+      <text class="l lt" x="373" y="482" text-anchor="middle">encrypted data</text>
+
+      <!-- server <-> outside -->
+      <line class="pub" x1="890" y1="115" x2="744" y2="115" marker-end="url(#am)"/>
+      <text class="l lt" x="816" y="107" text-anchor="middle">every 5 min + token</text>
+      <line class="opt" x1="742" y1="200" x2="888" y2="200" marker-end="url(#ar)"/>
+      <text class="l lt" x="816" y="192" text-anchor="middle">question + excerpts</text>
+      <line class="pub" x1="742" y1="285" x2="888" y2="285" marker-end="url(#am)"/>
+      <text class="l lt" x="816" y="277" text-anchor="middle">empty wake-up</text>
+
+      <!-- push back to the device -->
+      <polyline class="pub" points="1126,285 1152,285 1152,634 166,634 166,534" marker-end="url(#am)"/>
+      <text class="l" x="659" y="656" text-anchor="middle">The wake-up carries no text: the device reads its own reminder and shows it</text>
+    </svg>
+    </div>
+    <figcaption>Gold paths carry only ciphertext. Grey paths carry public data, reminder times or an empty wake-up. The one red path exists only after someone turns AI on, and even then nothing is stored. Sync itself is optional: with it off, nothing personal leaves the device at all.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Who can read what</h2>
+  <p class="lede">"Us" means anyone with access to the server, the database or the Google Cloud project.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Data</th><th>Where it lives</th><th>Can we read it?</th><th>What leaves the device</th></tr></thead>
+    <tbody>
+      <tr><td>Events, notes, reminders, chats</td><td>The device (IndexedDB)</td><td class="no">No</td><td>Nothing, or <span class="tag t-enc">encrypted</span> copies if sync is on</td></tr>
+      <tr><td>Sync key</td><td>The person's devices</td><td class="no">No</td><td>Only locked for a device being paired</td></tr>
+      <tr><td>Synced records</td><td>Firestore</td><td class="no">No: we see count, size and time</td><td><span class="tag t-enc">encrypted</span>, record id bound in</td></tr>
+      <tr><td>Device names</td><td>Firestore</td><td class="yes">Yes</td><td>e.g. "Windows · Chrome", or what the person types</td></tr>
+      <tr><td>Push subscription</td><td>Firestore</td><td class="yes">Address, time zone, wake times</td><td>Times only, never reminder text</td></tr>
+      <tr><td>Assistant question, AI off</td><td>The device</td><td class="no">No</td><td>Nothing</td></tr>
+      <tr><td>Assistant question, AI on</td><td>Passes through to Gemini, not stored</td><td class="yes">In transit only</td><td><span class="tag t-opt">opt-in</span> the question + matching excerpts, max 12k characters</td></tr>
+      <tr><td>Sponsor card choice</td><td>Matched on the device</td><td class="no">No</td><td>An anonymous "shown" or "clicked" count</td></tr>
+      <tr><td>Site visits</td><td>Firestore</td><td class="yes">Hashed IP + visitor cookie</td><td>Deleted automatically after 400 days</td></tr>
+      <tr><td>Keys and passwords</td><td>Secret Manager</td><td class="no">Only the app's service account</td><td>Never in code or the deploy file</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Pairing hands over the key without the server seeing it</h2>
+  <p class="lede">The two devices agree a one-time secret with ECDH (P-256). The sync key travels locked with it, so the server only ever relays a sealed package.</p>
+  <figure>
+    <div class="scroll">
+    <svg class="diagram seq" viewBox="0 0 920 470" role="img" aria-label="Pairing sequence: the old device gets a one-time code, the new device sends the code and its public key, both show the same 6-digit number, the old device sends the sync key locked for the new device, and the server relays it without being able to open it.">
+      <defs>
+        <marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mg"/></marker>
+        <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="mm"/></marker>
+      </defs>
+      <rect class="bx" x="40" y="16" width="200" height="40" rx="8"/><text class="t" x="140" y="41" text-anchor="middle">Old device</text>
+      <rect class="bx" x="360" y="16" width="200" height="40" rx="8"/><text class="t" x="460" y="41" text-anchor="middle">Our server</text>
+      <rect class="bx" x="680" y="16" width="200" height="40" rx="8"/><text class="t" x="780" y="41" text-anchor="middle">New device</text>
+      <line class="life" x1="140" y1="56" x2="140" y2="452"/>
+      <line class="life" x1="460" y1="56" x2="460" y2="452"/>
+      <line class="life" x1="780" y1="56" x2="780" y2="452"/>
+
+      <line class="pub" x1="142" y1="96" x2="456" y2="96" marker-end="url(#sm)"/>
+      <text class="l lt" x="300" y="88" text-anchor="middle">asks for a pairing code</text>
+      <line class="pub" x1="458" y1="136" x2="144" y2="136" marker-end="url(#sm)"/>
+      <text class="l lt" x="300" y="128" text-anchor="middle">code + QR · 10 minutes, one use</text>
+      <line class="pub" x1="778" y1="176" x2="464" y2="176" marker-end="url(#sm)"/>
+      <text class="l lt" x="620" y="168" text-anchor="middle">scanned code + its public key</text>
+      <line class="pub" x1="458" y1="216" x2="144" y2="216" marker-end="url(#sm)"/>
+      <text class="l lt" x="300" y="208" text-anchor="middle">the new device's public key</text>
+
+      <rect class="note" x="120" y="240" width="680" height="40" rx="8"/>
+      <text class="l" x="460" y="265" text-anchor="middle">Both screens show the same 6-digit number. The person checks it, then taps Approve.</text>
+
+      <line class="enc" x1="142" y1="316" x2="456" y2="316" marker-end="url(#sg)"/>
+      <text class="l lt" x="300" y="308" text-anchor="middle">sync key, locked for the new device</text>
+      <line class="enc" x1="462" y1="356" x2="776" y2="356" marker-end="url(#sg)"/>
+      <text class="l lt" x="620" y="348" text-anchor="middle">locked key: the server can't open it</text>
+      <line class="enc" x1="462" y1="406" x2="776" y2="406" marker-end="url(#sg)"/>
+      <text class="l lt" x="620" y="398" text-anchor="middle">encrypted data, unlocked on the device</text>
+      <text class="s" x="470" y="444">pairing record deleted</text>
+    </svg>
+    </div>
+    <figcaption>A stolen code alone is not enough: it works once, expires in 10 minutes, joins are limited to 10 an hour per visitor, five wrong claim secrets cancel the pairing, and the person must approve after comparing the number.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>Notifications</h2>
+    <ol class="steps">
+      <li>The device works out its next reminder times and sends <b>only the times</b> (up to 60, 35 days ahead).</li>
+      <li>Every 5 minutes Cloud Scheduler calls <code>/tasks/notify</code> with a secret token kept in Secret Manager.</li>
+      <li>For each time that has passed, the server sends an empty wake-up through the browser's push service, signed with our push key.</li>
+      <li>The service worker reads the reminder from the device, shows it, and logs it so it never shows twice.</li>
+    </ol>
+    <p>Miqaat and announcement notifications carry public text only.</p>
+  </div>
+  <div>
+    <h2>Ask My Planner</h2>
+    <div class="routes">
+      <div class="route"><b>AI off (default)</b><span>Questions are understood and answered on the device. Nothing is sent.</span></div>
+      <div class="route"><b>AI on (opt-in on each device)</b><span>Step 1 sends only the question to plan the lookup. The device searches its own data, then step 2 sends the question and the few matching excerpts. Nothing is stored.</span></div>
+      <div class="route"><b>Changes always need Confirm</b><span>The assistant can only propose an allowed change (add an event, change a reminder…). Nothing is saved until the person taps Confirm.</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What the server enforces</h2>
+  <ul class="grid">
+    <li><b>Ciphertext-only sync</b><span>Records must be exactly id, base revision, iv and ciphertext; any other field is rejected.</span></li>
+    <li><b>Hashed device tokens</b><span>Each device has its own token; only its hash is stored, and revoking a device ends its access at once.</span></li>
+    <li><b>Private routes stay private</b><span>Personal routes send no CORS headers, are never cached, are blocked in robots.txt and are left out of the public API docs.</span></li>
+    <li><b>Rate limits</b><span>120 requests a minute per visitor, plus hourly limits on AI questions, new sync profiles and pairing joins.</span></li>
+    <li><b>Size limits</b><span>10 devices, 20,000 records and under 1 MB per record for each sync profile.</span></li>
+    <li><b>A pinned list of write routes</b><span>A test fails if any new route that accepts data appears without review.</span></li>
+    <li><b>Least-privilege cloud access</b><span>The app's account can use only its own database and its own secrets.</span></li>
+    <li><b>HTTPS only</b><span>Cloud Run serves HTTPS; encryption and notifications refuse to run on insecure pages.</span></li>
+  </ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Limits we accept</h2>
+  <ul class="grid">
+    <li><b>Disconnecting isn't erasing</b><span>A disconnected device keeps the data and key it already had; only future syncing stops.</span></li>
+    <li><b>Lost every device, lost the data</b><span>We never hold the key, so we can't recover synced data. Backups are the person's own JSON file.</span></li>
+    <li><b>Timing is visible</b><span>Push wake times show <i>when</i> someone has reminders, though not what they are.</span></li>
+    <li><b>Data at rest on the device</b><span>IndexedDB isn't encrypted by the app; it relies on the device's lock. "Delete all my personal data" exists for shared phones.</span></li>
+    <li><b>AI mode trusts Google</b><span>With AI on, the excerpts are processed by Gemini under Google's terms; that's why it is off by default.</span></li>
+    <li><b>Scheduler token in plain sight</b><span>Project viewers can see it in the job settings; it only triggers sending of reminders that are already due.</span></li>
+  </ul>
+</div></section>
+
+<footer class="band"><div class="wrap">Mumineen Miqats · My Planner security overview · December 2026, the version ready for release.</div></footer>
+
+</body>
+</html>

@@ -209,7 +209,7 @@
   var aiToggle = M.$("[data-ai-toggle]");
   if (aiToggle) {
     aiToggle.addEventListener("change", function () {
-      if (aiToggle.checked && !confirm("Turn on AI for Ask My Planner?\n\nWhen you ask a question, the question and the few items that match it are sent to Google Gemini to write the answer. Nothing is stored by Mumineen Miqats.")) {
+      if (aiToggle.checked && !confirm("Turn on AI for Ask My Planner?\n\nWhen you ask a question, the question and the few items that match it are sent to Google Gemini to write the answer. Mumineen Miqats doesn't store them, but under the terms of Google's free Gemini service Google may use them to improve its products and people at Google may review them.")) {
         aiToggle.checked = false; return;
       }
       store.setPref("ai_personal", aiToggle.checked).then(function () { M.flash(aiToggle.checked ? "AI is on for Ask My Planner." : "AI is off - everything stays on this device."); M.changed(); }).catch(M.fail);

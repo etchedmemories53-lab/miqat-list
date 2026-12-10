@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy & security | Mumineen Miqats{% endblock %}
+{% block description %}How Mumineen Miqats protects your data: My Planner keeps personal events, notes and reminders on your own devices, sync is end-to-end encrypted, and what the site itself collects.{% endblock %}
+{% block canonical %}{{ url_for('security_page', _external=True) }}{% endblock %}
+
+{% block head %}
+<style>
+.sec-page { max-width: 1000px; }
+.sec-fig { margin: var(--sp-md) 0 var(--sp-lg); }
+.sec-fig figcaption { color: var(--muted); font-size: var(--fs-sm); margin-top: var(--sp-sm); }
+.sec-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sec-svg { display: block; width: 100%; height: auto; min-width: 720px; }
+.sec-svg.seq { min-width: 600px; }
+.sec-svg text { fill: var(--fg); font-family: inherit; }
+.sec-svg .zt { font-size: 15px; font-weight: 700; }
+.sec-svg .t { font-size: 14px; font-weight: 700; }
+.sec-svg .s { font-size: 12.5px; fill: var(--muted); }
+.sec-svg .l { font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.sec-svg .z { fill: var(--surface-alt); stroke: var(--border); }
+.sec-svg .bx { fill: var(--surface); stroke: var(--border); }
+.sec-svg .row { fill: var(--surface-alt); }
+.sec-svg .enc { stroke: var(--gold); stroke-width: 3; fill: none; }
+.sec-svg .pub { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+.sec-svg .opt { stroke: var(--danger); stroke-width: 2.2; fill: none; stroke-dasharray: 7 5; }
+.sec-svg .life { stroke: var(--border); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.sec-svg .note { fill: var(--gold-soft); stroke: var(--gold); }
+.sec-svg .mg { fill: var(--gold); } .sec-svg .mm { fill: var(--muted); } .sec-svg .mr { fill: var(--danger); }
+.sec-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); font-size: var(--fs-sm); }
+.sec-table th, .sec-table td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+.sec-table th { background: var(--surface-alt); color: var(--muted); font-weight: 600; }
+.sec-table td:first-child { font-weight: 600; }
+.sec-yes { color: var(--danger); font-weight: 600; }
+.sec-list { list-style: none; padding: 0 !important; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: 4px 28px; }
+.sec-list li { padding: 10px 0; border-top: 1px solid var(--border); }
+.sec-list b { display: block; }
+.sec-list span { color: var(--muted); }
+@media (max-width: 600px) {
+  .sec-table thead { display: none; }
+  .sec-table tr { display: grid; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .sec-table td { border: 0; padding: 2px 0; }
+  .sec-table td::before { content: attr(data-l) ": "; color: var(--muted); font-weight: 600; }
+  .sec-table td:first-child::before { content: none; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<article class="seo-page sec-page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('index') }}">Home</a> › Privacy &amp; security</nav>
+  <h1>Privacy &amp; security</h1>
+  <p class="lead">The miqaat calendar needs no account and no personal details. <a href="{{ url_for('my_home') }}">My Planner</a>,
+    where you keep your own events, notes and reminders, saves them <b>only on your own devices</b>. If you sync between devices,
+    they are encrypted before they leave, and we never have the key. This page explains how, and what the site itself collects.</p>
+
+  <h2>How your data moves</h2>
+  <figure class="sec-fig">
+    <div class="sec-scroll">
+    <svg class="sec-svg" viewBox="0 0 1160 670" role="img" aria-label="Your personal data and its key stay on your devices. Our server only receives encrypted data, public requests and reminder times. Google Gemini receives text only if you turn AI on. Push services carry an empty wake-up.">
+      <defs>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mg"/></marker>
+        <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mm"/></marker>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mr"/></marker>
+      </defs>
+      <text class="zt" x="16" y="36">Your devices</text>
+      <rect class="z" x="16" y="50" width="300" height="562" rx="14"/>
+      <text class="zt" x="430" y="36">Mumineen Miqats · Google Cloud</text>
+      <rect class="z" x="430" y="50" width="330" height="562" rx="14"/>
+      <text class="zt" x="874" y="36">Outside services</text>
+      <rect class="z" x="874" y="50" width="270" height="562" rx="14"/>
+
+      <rect class="bx" x="36" y="80" width="260" height="220" rx="10"/>
+      <text class="t" x="52" y="106">Your phone</text>
+      <rect class="row" x="52" y="118" width="228" height="52" rx="6"/>
+      <text class="t" x="64" y="140">Your data</text>
+      <text class="s" x="64" y="159">events · notes · reminders · chats</text>
+      <rect class="row" x="52" y="178" width="228" height="52" rx="6"/>
+      <circle cx="268" cy="192" r="5" class="mg"/>
+      <text class="t" x="64" y="200">Sync key</text>
+      <text class="s" x="64" y="219">only on your devices</text>
+      <rect class="row" x="52" y="238" width="228" height="50" rx="6"/>
+      <text class="t" x="64" y="260">Reminder helper</text>
+      <text class="s" x="64" y="278">shows reminders from your data</text>
+
+      <line class="enc" x1="166" y1="300" x2="166" y2="380" stroke-dasharray="6 5"/>
+      <text class="s" x="178" y="334">QR code + the same</text>
+      <text class="s" x="178" y="350">6-digit number on both</text>
+
+      <rect class="bx" x="36" y="380" width="260" height="150" rx="10"/>
+      <text class="t" x="52" y="406">Your laptop</text>
+      <rect class="row" x="52" y="418" width="228" height="48" rx="6"/>
+      <text class="t" x="64" y="439">Your data</text>
+      <text class="s" x="64" y="457">a synced copy</text>
+      <rect class="row" x="52" y="474" width="228" height="46" rx="6"/>
+      <circle cx="268" cy="488" r="5" class="mg"/>
+      <text class="t" x="64" y="494">Same sync key</text>
+      <text class="s" x="64" y="511">received while connecting</text>
+
+      <rect class="bx" x="450" y="80" width="290" height="220" rx="10"/>
+      <text class="t" x="466" y="106">Website and API</text>
+      <text class="s" x="466" y="134">Accepts encrypted records only</text>
+      <text class="s" x="466" y="160">Each device has its own pass</text>
+      <text class="s" x="466" y="186">Private pages never cached</text>
+      <text class="s" x="466" y="212">Limits on requests per visitor</text>
+      <text class="s" x="466" y="238">Admin pages need Google sign-in</text>
+      <text class="s" x="466" y="264">Holds no key to your data</text>
+      <line class="pub" x1="595" y1="302" x2="595" y2="326" marker-start="url(#am)" marker-end="url(#am)"/>
+
+      <rect class="bx" x="450" y="330" width="290" height="170" rx="10"/>
+      <text class="t" x="466" y="356">Database</text>
+      <text class="s" x="466" y="382">Sync: encrypted blobs only</text>
+      <text class="s" x="466" y="406">Connecting: a sealed key</text>
+      <text class="s" x="466" y="430">Notifications: reminder times</text>
+      <text class="s" x="466" y="454">Visits: hashed, auto-deleted</text>
+      <text class="s" x="466" y="478">No titles, notes or dates</text>
+
+      <rect class="bx" x="450" y="520" width="290" height="74" rx="10"/>
+      <text class="t" x="466" y="546">Locked key store</text>
+      <text class="s" x="466" y="566">the site's own keys and passwords</text>
+      <text class="s" x="466" y="584">only the app itself can read them</text>
+
+      <rect class="bx" x="892" y="80" width="234" height="70" rx="10"/>
+      <text class="t" x="908" y="106">Scheduler</text>
+      <text class="s" x="908" y="128">wakes the app every 5 minutes</text>
+      <rect class="bx" x="892" y="165" width="234" height="70" rx="10"/>
+      <text class="t" x="908" y="191">Google Gemini</text>
+      <text class="s" x="908" y="213">only if you turn AI on</text>
+      <rect class="bx" x="892" y="250" width="234" height="70" rx="10"/>
+      <text class="t" x="908" y="276">Push services</text>
+      <text class="s" x="908" y="298">Google · Apple · Mozilla</text>
+
+      <text class="t" x="900" y="372">Lines</text>
+      <line class="enc" x1="900" y1="396" x2="940" y2="396"/><text class="s" x="950" y="400">encrypted: we can't read it</text>
+      <line class="pub" x1="900" y1="426" x2="940" y2="426"/><text class="s" x="950" y="430">public data or times only</text>
+      <line class="opt" x1="900" y1="456" x2="940" y2="456"/><text class="s" x="950" y="460">readable text, AI on only</text>
+
+      <line class="enc" x1="298" y1="118" x2="446" y2="118" marker-end="url(#ag)"/>
+      <text class="l" x="373" y="110" text-anchor="middle">encrypted data</text>
+      <line class="pub" x1="448" y1="168" x2="300" y2="168" marker-end="url(#am)"/>
+      <text class="l" x="373" y="160" text-anchor="middle">public calendar</text>
+      <line class="pub" x1="298" y1="218" x2="446" y2="218" marker-end="url(#am)"/>
+      <text class="l" x="373" y="210" text-anchor="middle">reminder times only</text>
+      <line class="opt" x1="298" y1="268" x2="446" y2="268" marker-end="url(#ar)"/>
+      <text class="l" x="373" y="260" text-anchor="middle">AI on: question + notes</text>
+      <line class="enc" x1="300" y1="430" x2="446" y2="430" marker-start="url(#ag)" marker-end="url(#ag)"/>
+      <text class="l" x="373" y="422" text-anchor="middle">connecting: sealed key</text>
+      <line class="enc" x1="448" y1="490" x2="300" y2="490" marker-end="url(#ag)"/>
+      <text class="l" x="373" y="482" text-anchor="middle">encrypted data</text>
+
+      <line class="pub" x1="890" y1="115" x2="744" y2="115" marker-end="url(#am)"/>
+      <text class="l" x="816" y="107" text-anchor="middle">every 5 minutes</text>
+      <line class="opt" x1="742" y1="200" x2="888" y2="200" marker-end="url(#ar)"/>
+      <text class="l" x="816" y="192" text-anchor="middle">question + excerpts</text>
+      <line class="pub" x1="742" y1="285" x2="888" y2="285" marker-end="url(#am)"/>
+      <text class="l" x="816" y="277" text-anchor="middle">empty wake-up</text>
+      <polyline class="pub" points="1126,285 1152,285 1152,634 166,634 166,534" marker-end="url(#am)"/>
+      <text class="t" x="659" y="658" text-anchor="middle">The wake-up carries no text: your device reads its own reminder and shows it</text>
+    </svg>
+    </div>
+    <figcaption>Gold paths carry only encrypted data. Grey paths carry public data, reminder times or an empty wake-up.
+      The red path exists only if you turn AI on. Sync is optional: with it off, nothing personal leaves your device.</figcaption>
+  </figure>
+
+  <h2>Who can read what</h2>
+  <p>"We" means anyone with access to the website's server or database.</p>
+  <div class="sec-scroll">
+  <table class="sec-table">
+    <thead><tr><th>Your data</th><th>Where it lives</th><th>Can we read it?</th><th>What leaves your device</th></tr></thead>
+    <tbody>
+      <tr><td>Events, notes, reminders, chats</td><td data-l="Where">Your device</td><td data-l="We read it">No</td><td data-l="Leaves">Nothing, or encrypted copies if you turn on sync</td></tr>
+      <tr><td>Sync key</td><td data-l="Where">Your devices</td><td data-l="We read it">No</td><td data-l="Leaves">Only sealed for a device you are connecting</td></tr>
+      <tr><td>Synced copies</td><td data-l="Where">Our database</td><td data-l="We read it">No: we see how many, their size and when they changed</td><td data-l="Leaves">Encrypted on your device first</td></tr>
+      <tr><td>Device names</td><td data-l="Where">Our database</td><td data-l="We read it" class="sec-yes">Yes</td><td data-l="Leaves">e.g. "Windows · Chrome", or the name you type</td></tr>
+      <tr><td>Notifications</td><td data-l="Where">Our database</td><td data-l="We read it" class="sec-yes">Push address, time zone, reminder times</td><td data-l="Leaves">Times only, never what the reminder says</td></tr>
+      <tr><td>Ask My Planner, AI off</td><td data-l="Where">Your device</td><td data-l="We read it">No</td><td data-l="Leaves">Nothing</td></tr>
+      <tr><td>Ask My Planner, AI on</td><td data-l="Where">Passed to Google Gemini, not kept by us</td><td data-l="We read it" class="sec-yes">Passes through</td><td data-l="Leaves">Your question and the few notes or events that match it</td></tr>
+      <tr><td>Sponsored suggestions</td><td data-l="Where">Chosen on your device</td><td data-l="We read it">No</td><td data-l="Leaves">Only an anonymous "shown" or "clicked" count</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>What the website itself collects</h2>
+  <ul>
+    <li><b>Visits:</b> page counts with a scrambled (salted hash) version of your internet address, never the address itself, and an
+      anonymous visitor cookie. Visit records are deleted automatically after 400 days.</li>
+    <li><b>Cookies:</b> your chosen city and the anonymous visitor id, both kept for 400 days. Admins also get a sign-in cookie.
+      Your light or dark theme choice stays in your browser. No advertising or tracking cookies from other companies.</li>
+    <li><b>Ask about Miqat:</b> your question is sent to Google Gemini to write the answer. We keep only how much the AI was used, not your question.</li>
+    <li><b>Sponsor chats and forms:</b> if you leave your name and phone or email for a sponsor, we save it with your chat and email it
+      to that business so they can reply.</li>
+  </ul>
+  <p>Both AI features use Google Gemini's free service. Under Google's terms for it, Google may use what is sent to improve its
+    products, and people at Google may review it. Please don't type anything you want to keep private into an AI question.</p>
+
+  <h2>Connecting another device</h2>
+  <p>Your devices agree a one-time secret between themselves. Your sync key travels sealed with it, so our server only ever passes on a package it cannot open.</p>
+  <figure class="sec-fig">
+    <div class="sec-scroll">
+    <svg class="sec-svg seq" viewBox="0 0 920 470" role="img" aria-label="Connecting a device: the old device gets a one-time code, the new device sends the code and its public key, both show the same 6-digit number, then the old device sends the sync key sealed for the new device, which the server cannot open.">
+      <defs>
+        <marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mg"/></marker>
+        <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="mm"/></marker>
+      </defs>
+      <rect class="bx" x="40" y="16" width="200" height="40" rx="8"/><text class="t" x="140" y="41" text-anchor="middle">Device you have</text>
+      <rect class="bx" x="360" y="16" width="200" height="40" rx="8"/><text class="t" x="460" y="41" text-anchor="middle">Our server</text>
+      <rect class="bx" x="680" y="16" width="200" height="40" rx="8"/><text class="t" x="780" y="41" text-anchor="middle">New device</text>
+      <line class="life" x1="140" y1="56" x2="140" y2="452"/>
+      <line class="life" x1="460" y1="56" x2="460" y2="452"/>
+      <line class="life" x1="780" y1="56" x2="780" y2="452"/>
+      <line class="pub" x1="142" y1="96" x2="456" y2="96" marker-end="url(#sm)"/>
+      <text class="l" x="300" y="88" text-anchor="middle">asks for a connection code</text>
+      <line class="pub" x1="458" y1="136" x2="144" y2="136" marker-end="url(#sm)"/>
+      <text class="l" x="300" y="128" text-anchor="middle">code + QR · 10 minutes, one use</text>
+      <line class="pub" x1="778" y1="176" x2="464" y2="176" marker-end="url(#sm)"/>
+      <text class="l" x="620" y="168" text-anchor="middle">scanned code + its public key</text>
+      <line class="pub" x1="458" y1="216" x2="144" y2="216" marker-end="url(#sm)"/>
+      <text class="l" x="300" y="208" text-anchor="middle">the new device's public key</text>
+      <rect class="note" x="120" y="240" width="680" height="40" rx="8"/>
+      <text class="t" x="460" y="265" text-anchor="middle">Both screens show the same 6-digit number. You check it, then tap Approve.</text>
+      <line class="enc" x1="142" y1="316" x2="456" y2="316" marker-end="url(#sg)"/>
+      <text class="l" x="300" y="308" text-anchor="middle">sync key, sealed for the new device</text>
+      <line class="enc" x1="462" y1="356" x2="776" y2="356" marker-end="url(#sg)"/>
+      <text class="l" x="620" y="348" text-anchor="middle">sealed key: the server can't open it</text>
+      <line class="enc" x1="462" y1="406" x2="776" y2="406" marker-end="url(#sg)"/>
+      <text class="l" x="620" y="398" text-anchor="middle">encrypted data, opened on the device</text>
+      <text class="s" x="470" y="444">code deleted</text>
+    </svg>
+    </div>
+    <figcaption>A code alone isn't enough to get in: it works once, expires after 10 minutes, wrong guesses are limited, and you approve only after the two numbers match.</figcaption>
+  </figure>
+
+  <h2>Notifications</h2>
+  <ol>
+    <li>Your device works out when your next reminders are due and sends us <b>only those times</b>.</li>
+    <li>Every few minutes our server checks for times that have passed and sends your browser an empty wake-up.</li>
+    <li>Your device reads the reminder from its own storage, shows it, and makes sure it never shows twice.</li>
+  </ol>
+  <p>Miqaat and announcement notifications contain only public information. You can turn any of them off in
+    <a href="{{ url_for('my_settings') }}">Settings &amp; Sync</a>.</p>
+
+  <h2 id="ai">Ask My Planner and AI</h2>
+  <ul>
+    <li><b>AI is off unless you turn it on</b>, separately on each device. With it off, questions are answered entirely on your device.</li>
+    <li><b>With AI on</b>, your question goes first to plan the search; your device searches its own data, then sends the question with
+      only the few matching items so the answer can be written. We don't keep either.</li>
+    <li><b>Nothing changes without you.</b> The assistant can only suggest a change, such as adding an event, and nothing is saved until you tap Confirm.</li>
+  </ul>
+
+  <h2>How we protect the service</h2>
+  <ul class="sec-list">
+    <li><b>Encrypted sync</b><span>AES-256-GCM, done in your browser. The server rejects anything that isn't encrypted.</span></li>
+    <li><b>Separate pass for each device</b><span>We store only a scrambled copy of it, and you can disconnect any device at once.</span></li>
+    <li><b>Private pages stay private</b><span>They are never cached, never shared with other websites, and hidden from search engines.</span></li>
+    <li><b>Limits against abuse</b><span>Requests, AI questions and connection attempts are limited per visitor.</span></li>
+    <li><b>HTTPS everywhere</b><span>Encryption and notifications refuse to run on an insecure connection.</span></li>
+    <li><b>Keys kept locked away</b><span>The site's own keys live in Google Cloud's key store, readable only by the app.</span></li>
+  </ul>
+
+  <h2>Good to know</h2>
+  <ul class="sec-list">
+    <li><b>Disconnecting isn't erasing</b><span>A disconnected device keeps what it already had; it just stops syncing.</span></li>
+    <li><b>Keep a backup</b><span>We never have your key, so we can't recover synced data if you lose every device. Download a backup from <a href="{{ url_for('my_home') }}">My Planner</a>.</span></li>
+    <li><b>Your device's lock matters</b><span>Data on your device is protected by its screen lock. On a shared phone, use "Delete all my personal data".</span></li>
+    <li><b>Reminder timing is visible</b><span>With notifications on, we can see <i>when</i> you have reminders, never what they say.</span></li>
+  </ul>
+
+  <h2 id="report">Report a security problem</h2>
+  <p>Found a weakness? Please email <a href="mailto:etched.memories53@gmail.com?subject={{ 'MumineenMiqats security'|urlencode }}">etched.memories53@gmail.com</a>
+    with the steps to reproduce it, and give us a chance to fix it before sharing it publicly. Please don't access other people's data
+    or disrupt the service while testing. Our <a href="{{ url_for('security_txt') }}">security.txt</a> has the same contact.</p>
+  <p class="muted small">Last updated December 2026.</p>
+</article>
+{% endblock %}

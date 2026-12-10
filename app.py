@@ -13,7 +13,7 @@ from __future__ import annotations
 import calendar as pycal
 import logging
 import os
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from flask import Flask, Response, abort, jsonify, make_response, render_template, request, send_from_directory, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -530,6 +530,25 @@ def about():
     return render_template("seo/about.html", this_year=seo.current_hijri_year())
 
 
+@app.get("/security")
+def security_page():
+    return render_template("seo/security.html")
+
+
+@app.get("/.well-known/security.txt")
+def security_txt():
+    """RFC 9116 contact file for security researchers; Expires rolls forward so it never goes stale."""
+    expires = (datetime.now(timezone.utc) + timedelta(days=180)).strftime("%Y-%m-%dT00:00:00Z")
+    body = "\n".join([
+        "Contact: mailto:etched.memories53@gmail.com",
+        f"Expires: {expires}",
+        "Preferred-Languages: en",
+        f"Canonical: {url_for('security_txt', _external=True)}",
+        f"Policy: {url_for('security_page', _external=True)}#report",
+    ]) + "\n"
+    return Response(body, mimetype="text/plain", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/sitemap.xml")
 def sitemap():
     today = date.today().isoformat()
@@ -539,6 +558,7 @@ def sitemap():
             (url_for("miqaat_list", _external=True), "weekly", "0.9"),
             (url_for("calendar_sync", _external=True), "monthly", "0.8"),
             (url_for("about", _external=True), "monthly", "0.5"),
+            (url_for("security_page", _external=True), "monthly", "0.4"),
             (url_for("api_docs", _external=True), "monthly", "0.5")]
     this_year = seo.current_hijri_year()
     urls += [(url_for("miqaat_page", key=f"{y}h", _external=True), "weekly", "0.9" if y in (this_year, this_year + 1) else "0.6")

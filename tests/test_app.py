@@ -665,3 +665,21 @@ def test_personal_pages_shell_only_and_no_personal_data_endpoints(client):
                       "papi.task_notify"], writes
     my_pages = ("my_home", "my_calendar", "my_notes", "my_reminders", "my_ask", "my_settings", "my_sw")
     assert not [r.rule for r in app_module.app.url_map.iter_rules() if r.rule.startswith("/my/") and r.endpoint not in my_pages]
+
+
+def test_privacy_security_page_and_security_txt(client):
+    from datetime import datetime, timezone
+    page = client.get("/security")
+    html = page.get_data(as_text=True)
+    assert page.status_code == 200
+    for must in ("Privacy &amp; security", "only on your own devices", "Who can read what", "What the website itself collects",
+                 "free service", 'id="report"', "etched.memories53@gmail.com", 'id="ai"'):
+        assert must in html, must
+    assert 'href="/security"' in client.get("/").get_data(as_text=True)  # footer link on every page
+    assert "/security" in client.get("/sitemap.xml").get_data(as_text=True)
+    txt = client.get("/.well-known/security.txt")
+    body = txt.get_data(as_text=True)
+    assert txt.mimetype == "text/plain" and "Contact: mailto:etched.memories53@gmail.com" in body
+    expires = next(l.split(": ", 1)[1] for l in body.splitlines() if l.startswith("Expires: "))
+    assert datetime.strptime(expires, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)
+    assert "Policy: http://localhost/security#report" in body

@@ -110,7 +110,9 @@
     <label class="switch-line"><input type="checkbox" data-ai-toggle> Let Ask My Planner use AI (Google Gemini)</label>
     <p class="small muted">Off (default): answers are worked out on this device and nothing is sent. On: when <b>you</b> ask a question, the question -
       and only the few events, notes or reminders that match it (never your whole data) - are sent to Google Gemini to write the answer.
-      We don't store them; Google processes them under its API terms. You can turn this off at any time.</p>
+      We don't store them. This uses Google's free Gemini service, under whose terms Google may use what is sent to improve its
+      products and people at Google may review it - so leave it off if that matters to you. You can turn this off at any time.
+      <a href="{{ url_for('security_page') }}#ai">How AI is used</a></p>
     {% else %}
     <p class="small muted">The AI assistant isn't switched on for this site, so Ask My Planner answers everything on this device.</p>
     {% endif %}

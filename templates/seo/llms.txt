@@ -11,6 +11,7 @@ Dates are calculated with the Misri tabular calendar (30-year cycle, 11 Kabisa y
 - [Sync to your calendar]({{ url_for('calendar_sync', _external=True) }}): subscribe in Google Calendar, iPhone/Mac or Outlook
 - [Ask about Miqat]({{ url_for('ask_page', _external=True) }}): ask questions in plain language
 - [How the dates are calculated]({{ url_for('about', _external=True) }}): calendar method, data source, corrections
+- [Privacy & security]({{ url_for('security_page', _external=True) }}): how personal data stays on the device, encrypted sync, what the site collects
 
 ## Data (JSON, free, no key)
 - [API docs]({{ url_for('api_docs', _external=True) }}): every endpoint, with a "Try it" button
