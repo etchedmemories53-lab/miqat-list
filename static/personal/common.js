@@ -72,7 +72,11 @@
     syncTimer = setTimeout(function () {
       if (!window.MMSync || !navigator.onLine) return renderStatus();
       window.MMSync.syncNow().then(function (st) {
-        if (st && st.pulled) document.dispatchEvent(new CustomEvent("mm:remote-changes", { detail: st }));
+        if (st && st.pulled) {
+          // Reminders changed on another device: send this device's new wake-up times too.
+          MMPush.refreshWakes().catch(function () {});
+          document.dispatchEvent(new CustomEvent("mm:remote-changes", { detail: st }));
+        }
       }).catch(function () {}).then(renderStatus);
     }, delay == null ? 2500 : delay);
   }

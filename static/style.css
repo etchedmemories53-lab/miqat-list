@@ -569,6 +569,13 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 .my-tabs a { flex: none; padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface);
   color: var(--fg); text-decoration: none; font-size: var(--fs-sm); white-space: nowrap; }
 .my-tabs a.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.my-tabs .tab-short { display: none; }
+@media (max-width: 640px) {  /* phones: all six sections in a 3x2 grid with short labels - no sideways scrolling */
+  .my-tabs { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+  .my-tabs a { position: relative; text-align: center; padding: 7px 6px; }
+  .my-tabs .tab-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .my-tabs .tab-short { display: inline; }
+}
 .my-statusline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 1.6em; }
 .my-pill { display: inline-block; padding: 2px 10px; border-radius: var(--r-pill); font-size: var(--fs-xs); background: var(--surface-alt); color: var(--muted); }
 .my-pill.ok { background: var(--accent-soft); color: var(--fg); }

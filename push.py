@@ -195,13 +195,20 @@ def unsubscribe(sid: str, token: str) -> None:
 
 # ---------------------------------------------------------------- sending
 
+def urgency(payload: dict) -> str:
+    """Web Push priority: reminders/miqaat notices are due now; announcements can wait for a good moment."""
+    return "normal" if payload.get("t") == "announcement" else "high"
+
+
 def _send(sub: dict, payload: dict, ttl: int) -> str:
     """'ok' | 'gone' (subscription expired - remove it) | 'error'."""
     from pywebpush import WebPushException, webpush
 
     try:
+        # Urgency "high": wake-ups and miqaat notices are time-bound. At the default "normal"
+        # priority an idle Android phone (Doze) can hold the message back for hours.
         webpush(subscription_info={"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
-                data=json.dumps(payload), ttl=ttl,
+                data=json.dumps(payload), ttl=ttl, headers={"Urgency": urgency(payload)},
                 vapid_private_key=os.environ["VAPID_PRIVATE_KEY"].strip(),
                 vapid_claims={"sub": os.environ.get("VAPID_SUBJECT", "mailto:etched.memories53@gmail.com")})
         return "ok"

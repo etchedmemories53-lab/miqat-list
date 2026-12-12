@@ -103,7 +103,9 @@ self.addEventListener("push", (event) => {
   event.waitUntil(dueFromDevice().then((shown) => {
     if (shown && shown.length) return null;
     return self.registration.getNotifications().then((open) => {
-      if (open.length) return null;  // something is already showing (e.g. an open page showed it)
+      // Skip the fallback only if a REMINDER is already showing (e.g. an open page showed it);
+      // an old announcement or miqaat notice left in the tray must not silence a reminder.
+      if (open.some((n) => !/^(announcement|miqaat):/.test(n.tag || ""))) return null;
       return self.registration.showNotification("Mumineen Miqats", {
         body: "You have a reminder - open to see it.", icon: "/static/icon-192.png", tag: "mm-wake", data: { url: "/my/reminders" },
       });

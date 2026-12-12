@@ -6,8 +6,10 @@
 {% block content %}
 <div class="my-shell" data-sw="{{ url_for('my_sw') }}">
   <nav class="my-tabs" aria-label="My sections">
+    {# Phones show the short label in a 3x2 grid, so every section is visible without sideways scrolling. #}
+    {% set short = {'my_home': 'Overview', 'my_calendar': 'Calendar', 'my_notes': 'Notes', 'my_reminders': 'Reminders', 'my_ask': 'Ask', 'my_settings': 'Settings'} %}
     {% for ep, (path, _tpl, label) in my_pages.items() %}
-      <a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep }}" {{ 'aria-current=page' if request.endpoint == ep }}>{{ label }}</a>
+      <a href="{{ url_for(ep) }}" class="{{ 'active' if request.endpoint == ep }}" {{ 'aria-current=page' if request.endpoint == ep }}><span class="tab-long">{{ label }}</span><span class="tab-short" aria-hidden="true">{{ short.get(ep, label) }}</span></a>
     {% endfor %}
   </nav>
   <div class="my-statusline" data-my-status aria-live="polite"><span class="my-pill">…</span></div>

@@ -2,6 +2,7 @@
 plugins, the Misri month table, encrypted sync + pairing, push, and the assistant."""
 
 import base64
+import json
 import os
 import random
 from datetime import datetime, timedelta, timezone
@@ -295,6 +296,19 @@ def test_push_wakes_carry_no_text_and_each_fires_once(client, vapid):
     assert sent == [{"t": "wake"}]  # not sent twice
     assert client.put(f"/api/v1/push/subscriptions/{sid}", json={"token": "wrong", "wakes": []}).status_code == 404
     assert client.delete(f"/api/v1/push/subscriptions/{sid}", json={"token": token}).status_code == 200
+
+
+def test_push_reminders_go_out_high_priority(vapid, monkeypatch):
+    """Idle Android phones (Doze) hold back normal-priority pushes - wake-ups must be 'high'."""
+    import pywebpush
+    calls = []
+    monkeypatch.setattr(pywebpush, "webpush", lambda **kw: calls.append(kw))
+    sub = {"endpoint": "https://push.example.com/x", "p256dh": "k" * 20, "auth": "a" * 20}
+    assert push._send(sub, {"t": "wake"}, 60) == "ok"
+    assert push._send(sub, {"t": "miqaat", "title": "Tomorrow: x"}, 60) == "ok"
+    assert push._send(sub, {"t": "announcement", "title": "Hi"}, 60) == "ok"
+    assert [c["headers"]["Urgency"] for c in calls] == ["high", "high", "normal"]
+    assert json.loads(calls[0]["data"]) == {"t": "wake"}  # still no text in a wake-up
 
 
 def test_push_miqaat_notice_and_expired_subscriptions(client, vapid):
